@@ -1,0 +1,27 @@
+# Environment variables & secrets (NEVER commit real .env files)
+.env
+.env.local
+.env.*.local
+manager-portal/.env
+manager-portal/.env.local
+server/.env
+server/.env.local
+
+# Dependencies
+node_modules/
+manager-portal/node_modules/
+server/node_modules/
+
+# Build & Vercel outputs
+dist/
+manager-portal/dist/
+server/dist/
+.vercel/
+manager-portal/.vercel/
+server/.vercel/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

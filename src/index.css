@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+/* ───────── COLOURS ’27 · Modern Street Food Festival Palette ───────── */
+@theme {
+  --color-crimson: #9e2424;
+  --color-burgundy: #641919;
+  --color-cream: #fff6de;
+  --color-orange: #f28c28;
+  --color-mustard: #f5b82e;
+  --color-tomato: #d94332;
+  --color-espresso: #241a16;
+  --color-cocoa: #78665a;
+
+  /* Compatibility aliases mapped to new warm food-festival tokens */
+  --color-ink: #241a16;
+  --color-lime: #f5b82e;
+  --color-pink: #d94332;
+  --color-cobalt: #9e2424;
+  --color-tangerine: #f28c28;
+  --color-violet: #641919;
+  --color-ink-soft: #3a2a24;
+
+  --font-display: "Archivo Black", "Bebas Neue", system-ui, sans-serif;
+  --font-bebas: "Bebas Neue", "Archivo Black", sans-serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Inter", "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --animate-marquee: marquee 42s linear infinite;
+  --animate-rise: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop: pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-sheet: sheet 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-float: float 5s ease-in-out infinite;
+
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes sheet {
+    from {
+      transform: translateY(28px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    background: #fff6de;
+    color: #241a16;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(rgba(120, 102, 90, 0.06) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  .font-serif-accent {
+    font-family: var(--font-serif);
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid #f28c28;
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  ::selection {
+    background: #f5b82e;
+    color: #241a16;
+  }
+  img {
+    max-width: 100%;
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .card-fest {
+    @apply rounded-3xl border border-[#241A16]/10 bg-white text-[#241A16] shadow-[0_14px_34px_-14px_rgba(100,25,25,0.16)];
+  }
+  .card-warm {
+    @apply rounded-3xl border border-[#241A16]/8 bg-[#FFF6DE] text-[#241A16] shadow-[0_14px_34px_-14px_rgba(100,25,25,0.14)];
+  }
+  .tap {
+    @apply transition-all duration-200 active:scale-[0.97];
+  }
+  .lift {
+    @apply transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-16px_rgba(100,25,25,0.24)];
+  }
+  .eyebrow {
+    font-family: var(--font-serif);
+    @apply text-sm font-semibold italic tracking-wide;
+  }
+  .display-bold {
+    font-family: var(--font-display);
+    @apply uppercase leading-[0.95] tracking-tight;
+  }
+  .skeleton {
+    background: linear-gradient(100deg, rgba(120, 102, 90, 0.1) 30%, rgba(120, 102, 90, 0.2) 50%, rgba(120, 102, 90, 0.1) 70%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+    border-radius: 1rem;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-nav {
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
