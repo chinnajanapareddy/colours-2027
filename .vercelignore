@@ -4,6 +4,4 @@
 !.env.example
 node_modules
 dist
-server
-manager-portal
 README.md
