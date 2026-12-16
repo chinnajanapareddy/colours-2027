@@ -7,7 +7,7 @@ import chaat from "@/assets/food/chaat.jpg";
 import dosa from "@/assets/food/dosa.jpg";
 import desserts from "@/assets/food/desserts.jpg";
 import adityaLogo from "@/assets/aditya-logo.png";
-import { categories, festival, menuItems, offers, rupee, stallById, stalls } from "@/data";
+import { categories, menuItems, offers, rupee, stallById, stalls } from "@/data";
 import { Link, navigate } from "@/lib/router";
 import { AGENTS, aiConnected } from "@/services/agents";
 import { CategoryTile, OfferCard, StallCard, addDishToPlan } from "@/components/cards";
@@ -16,102 +16,118 @@ import { BrushDivider, Button, SampleNotice, SectionHeading } from "@/components
 import { InstallAppButton } from "@/components/pwa/PWAUI";
 import { cn } from "@/utils/cn";
 
-function Hero({ onTrailer }: { onTrailer: () => void }) {
+function Hero({ isDesktop }: { isDesktop: boolean }) {
   const [q, setQ] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
     navigate(q.trim() ? `/stalls?q=${encodeURIComponent(q.trim())}` : "/stalls");
   };
 
-  return (
-    <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#641919] via-[#9E2424] to-[#641919] text-white">
-      <img
-        src={hero}
-        alt=""
-        fetchPriority="high"
-        className="absolute inset-0 -z-20 size-full object-cover opacity-20 mix-blend-multiply"
-      />
-      <div className="pointer-events-none absolute -left-24 top-10 -z-10 size-80 rounded-full bg-[#F28C28]/15 blur-3xl" />
-      <div className="pointer-events-none absolute right-0 top-0 -z-10 size-96 rounded-full bg-[#F5B82E]/10 blur-3xl" />
+  const videoSrc = isDesktop ? "/media/welcome-web.mp4" : "/media/welcome-mobile.mp4";
 
-      <div className="wrap relative grid items-center gap-10 pb-14 pt-8 sm:pb-20 sm:pt-14 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="animate-rise">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <img src={adityaLogo} alt="Aditya University" className="h-10 w-auto object-contain sm:h-11" />
-            <span className="h-5 w-px bg-white/25" />
-            <p className="font-serif-accent text-sm italic text-[#FFF6DE]/90 sm:text-base">
+  return (
+    <section className="relative isolate overflow-hidden bg-[#1A0E0B] text-white">
+      <video
+        key={videoSrc}
+        src={videoSrc}
+        poster={hero}
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        aria-hidden="true"
+        onEnded={(e) => {
+          e.currentTarget.currentTime = 0;
+          void e.currentTarget.play().catch(() => {});
+        }}
+        className="pointer-events-none absolute inset-0 -z-20 size-full object-cover brightness-95 saturate-110"
+      />
+      {/* Subtle dark gradient only where needed for crisp text legibility */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-[#1A0E0B]/80 via-[#1A0E0B]/45 to-black/15"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#1A0E0B]/70 via-transparent to-black/30"
+      />
+
+      <div className="wrap relative grid items-center gap-8 pb-12 pt-7 sm:gap-10 sm:pb-16 sm:pt-12 lg:grid-cols-[1.08fr_0.92fr]">
+        <div className="min-w-0 animate-rise">
+          <div className="mb-3.5 flex flex-wrap items-center gap-2.5 sm:mb-4 sm:gap-3">
+            <img src={adityaLogo} alt="Aditya University" className="h-8 w-auto object-contain sm:h-10" />
+            <span className="h-4 w-px bg-white/30 sm:h-5" />
+            <p className="font-serif-accent text-xs italic text-[#FFF6DE]/95 sm:text-base">
               January 7–9, 2027 · Surampalem
             </p>
           </div>
 
-          <h1 className="display-bold text-[2.65rem] leading-[0.95] sm:text-6xl lg:text-[4.35rem]">
-            <span className="block text-[#F5B82E]">TASTE THE FESTIVAL.</span>
-            <span className="mt-1 block text-white">FEEL THE FLAVOUR.</span>
+          <h1 className="display-bold text-[2.1rem] leading-[0.96] min-[390px]:text-[2.45rem] sm:text-5xl lg:text-[4rem]">
+            <span className="block text-[#F5B82E] drop-shadow-sm">TASTE THE FESTIVAL.</span>
+            <span className="mt-1 block text-white drop-shadow-sm">FEEL THE FLAVOUR.</span>
           </h1>
 
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-[#FFF6DE]/90 sm:text-lg">
+          <p className="mt-3.5 max-w-lg text-sm leading-relaxed text-[#FFF6DE]/90 sm:mt-4 sm:text-base">
             Three days. Endless flavours. One unforgettable food festival across {stalls.length}+ vibrant street food kitchens at Aditya University.
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Button to="/stalls" tone="tomato" size="lg" iconRight="arrow">
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-6 sm:gap-3">
+            <Button to="/stalls" tone="tomato" size="md" iconRight="arrow" className="sm:min-h-12 sm:px-6 sm:text-base">
               Explore Stalls
             </Button>
-            <Button to="/map" tone="mustard" size="lg" icon="map">
+            <Button to="/map" tone="mustard" size="md" icon="map" className="sm:min-h-12 sm:px-6 sm:text-base">
               Ground Map
             </Button>
             <InstallAppButton variant="hero" />
-            <Button tone="ghost" size="lg" icon="play" onClick={onTrailer}>
-              Watch Film
-            </Button>
           </div>
 
-          <form onSubmit={submit} role="search" className="mt-6 flex max-w-md items-center gap-2 rounded-2xl bg-white/95 p-1.5 shadow-xl">
+          <form onSubmit={submit} role="search" className="mt-5 flex max-w-md items-center gap-2 rounded-2xl bg-white/95 p-1.5 shadow-lg sm:mt-6">
             <label className="sr-only" htmlFor="home-q">
               Search dishes and stalls
             </label>
-            <Icon name="search" size={17} className="ml-3 shrink-0 text-[#78665A]" />
+            <Icon name="search" size={16} className="ml-2.5 shrink-0 text-[#78665A]" />
             <input
               id="home-q"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search pizza, biryani, momos, chai…"
-              className="min-h-10 flex-1 bg-transparent px-2 text-sm font-medium text-[#241A16] placeholder:text-[#78665A]/70 focus:outline-none"
+              className="min-h-9 min-w-0 flex-1 bg-transparent px-1.5 text-sm font-medium text-[#241A16] placeholder:text-[#78665A]/70 focus:outline-none sm:min-h-10"
             />
             <button
               type="submit"
-              className="rounded-xl bg-[#D94332] px-4 py-2 text-xs font-bold uppercase tracking-wide text-white transition hover:bg-[#9E2424]"
+              className="shrink-0 rounded-xl bg-[#D94332] px-3.5 py-2 text-xs font-bold uppercase tracking-wide text-white transition hover:bg-[#9E2424] sm:px-4"
             >
               Find
             </button>
           </form>
         </div>
 
-        {/* Rich Multi-Food Composition (Matches Reference Hero) */}
-        <div className="relative mx-auto w-full max-w-[30rem] lg:max-w-none">
-          <div className="relative overflow-hidden rounded-[2rem] border-4 border-[#FFF6DE]/20 bg-[#641919] shadow-[0_32px_70px_-18px_rgba(0,0,0,0.65)]">
+        {/* Rich Multi-Food Composition */}
+        <div className="relative mx-auto w-full max-w-[26rem] sm:max-w-[30rem] lg:max-w-none">
+          <div className="relative overflow-hidden rounded-3xl border-2 border-[#FFF6DE]/25 bg-[#241A16]/60 shadow-[0_24px_55px_-18px_rgba(0,0,0,0.65)] sm:rounded-[2rem] sm:border-4">
             <img
               src={pizza}
               alt="Wood-fired pizza and street food specials at COLOURS 2027"
-              className="aspect-[16/11] w-full object-cover"
+              className="aspect-[16/10] w-full object-cover sm:aspect-[16/11]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#241A16]/70 via-transparent to-transparent" />
-            <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3">
-              <div className="rounded-2xl bg-[#241A16]/85 px-3.5 py-2 backdrop-blur-md">
-                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-[#F5B82E]">Live Street Kitchens</p>
-                <p className="font-display text-lg uppercase text-white">{stalls.length}+ Stalls · {offers.length} Combos</p>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-4 sm:gap-3">
+              <div className="rounded-xl bg-[#241A16]/85 px-3 py-1.5 backdrop-blur-md sm:rounded-2xl sm:px-3.5 sm:py-2">
+                <p className="text-[0.6rem] font-bold uppercase tracking-wider text-[#F5B82E] sm:text-[0.65rem]">Live Street Kitchens</p>
+                <p className="font-display text-sm uppercase text-white sm:text-lg">{stalls.length}+ Stalls · {offers.length} Combos</p>
               </div>
-              <span className="rounded-full bg-[#F28C28] px-3.5 py-1.5 text-xs font-extrabold uppercase text-white shadow-lg">
+              <span className="shrink-0 rounded-full bg-[#F28C28] px-3 py-1 text-[11px] font-extrabold uppercase text-white shadow-md sm:px-3.5 sm:py-1.5 sm:text-xs">
                 Jan 7–9
               </span>
             </div>
           </div>
 
           {/* Floating companion food circles */}
-          <div className="animate-float absolute -bottom-6 -left-3 hidden size-28 overflow-hidden rounded-full border-4 border-[#FFF6DE] shadow-2xl sm:block">
+          <div className="animate-float absolute -bottom-5 -left-2 hidden size-22 overflow-hidden rounded-full border-4 border-[#FFF6DE] shadow-xl md:block lg:size-26">
             <img src={biryani} alt="Dum biryani" className="size-full object-cover" />
           </div>
-          <div className="animate-float absolute -right-3 -top-5 hidden size-24 overflow-hidden rounded-full border-4 border-[#F5B82E] shadow-2xl sm:block" style={{ animationDelay: "1.4s" }}>
+          <div className="animate-float absolute -right-2 -top-4 hidden size-20 overflow-hidden rounded-full border-4 border-[#F5B82E] shadow-xl md:block lg:size-22" style={{ animationDelay: "1.4s" }}>
             <img src={momos} alt="Steamed momos" className="size-full object-cover" />
           </div>
         </div>
@@ -323,21 +339,21 @@ function FeaturedStallsAndAI() {
           </div>
 
           <div className="mt-7 grid gap-4 md:grid-cols-2">
-            <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#9E2424] p-5">
-              <div>
+            <div className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-[#9E2424] p-5 min-[400px]:flex-row min-[400px]:items-center">
+              <div className="min-w-0">
                 <h3 className="font-display text-xl uppercase">Build Your Night Plan</h3>
                 <p className="mt-1 text-xs text-[#FFF6DE]/80">Set your budget and line up dishes on a timeline.</p>
               </div>
-              <Button to="/plan" tone="mustard" size="sm" iconRight="arrow">
+              <Button to="/plan" tone="mustard" size="sm" iconRight="arrow" className="shrink-0">
                 My Plan
               </Button>
             </div>
-            <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#241A16] p-5">
-              <div>
+            <div className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-[#241A16] p-5 min-[400px]:flex-row min-[400px]:items-center">
+              <div className="min-w-0">
                 <h3 className="font-display text-xl uppercase">Interactive Ground Map</h3>
                 <p className="mt-1 text-xs text-[#FFF6DE]/80">Tap any stall for walking routes from Main Entrance.</p>
               </div>
-              <Button to="/map" tone="orange" size="sm" icon="map">
+              <Button to="/map" tone="orange" size="sm" icon="map" className="shrink-0">
                 Open Map
               </Button>
             </div>
@@ -351,7 +367,6 @@ function FeaturedStallsAndAI() {
 }
 
 export default function Home() {
-  const [trailerOpen, setTrailerOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia("(min-width: 768px)").matches : true,
   );
@@ -370,56 +385,11 @@ export default function Home() {
 
   return (
     <>
-      <Hero onTrailer={() => setTrailerOpen(true)} />
+      <Hero isDesktop={isDesktop} />
       <FoodShowcaseBand />
       <CategoriesSection />
       <OffersSection />
       <FeaturedStallsAndAI />
-
-      {trailerOpen && (
-        <div className="fixed inset-0 z-[90] grid place-items-center bg-black/85 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="COLOURS 2027 Welcome Video">
-          <div className="relative w-full max-w-3xl overflow-hidden rounded-3xl border border-white/15 bg-[#641919] p-5 text-white shadow-2xl sm:p-6">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <img src={adityaLogo} alt="Aditya University" className="h-9 w-auto object-contain" />
-                <div>
-                  <p className="eyebrow text-[#F5B82E]">Official Welcome Film</p>
-                  <h3 className="font-display text-xl uppercase sm:text-2xl">COLOURS ’27 Food Festival</h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTrailerOpen(false)}
-                aria-label="Close trailer"
-                className="grid size-10 place-items-center rounded-xl border border-white/20 hover:bg-white/10"
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-            <div className="mt-4 overflow-hidden rounded-2xl border border-white/15 bg-black">
-              <video
-                src={isDesktop ? "/media/welcome-web.mp4" : "/media/welcome-mobile.mp4"}
-                poster={hero}
-                controls
-                autoPlay
-                playsInline
-                className={isDesktop ? "aspect-video w-full object-cover" : "mx-auto aspect-[9/16] max-h-[65dvh] w-auto object-cover"}
-              />
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-[#FFF6DE]/80">January 7–9, 2027 · {festival.venue}</p>
-              <div className="flex gap-2.5">
-                <Button to="/welcome" tone="mustard" size="sm" onClick={() => setTrailerOpen(false)}>
-                  Welcome Page
-                </Button>
-                <Button to="/stalls" tone="tomato" size="sm" onClick={() => setTrailerOpen(false)}>
-                  Browse Stalls
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

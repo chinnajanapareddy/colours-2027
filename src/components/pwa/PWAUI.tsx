@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { cn } from "@/utils/cn";
 import { usePWA } from "@/lib/pwa";
 import { Icon } from "../ui/Icon";
@@ -26,11 +27,11 @@ export function InstallAppButton({ variant = "header", className }: InstallBtnPr
       className={cn(
         "tap inline-flex shrink-0 items-center justify-center whitespace-nowrap font-bold leading-none transition-all duration-200",
         variant === "header" &&
-          "min-h-10 gap-2 rounded-xl bg-[#F5B82E] px-3 text-[11px] uppercase tracking-wide text-[#241A16] shadow-sm hover:bg-[#e7aa20]",
+          "min-h-9 gap-2 rounded-xl bg-[#F5B82E] px-3 text-[11px] uppercase tracking-wide text-[#241A16] shadow-sm hover:bg-[#e7aa20]",
         variant === "mobile" &&
-          "min-h-8 gap-1 rounded-lg bg-[#F5B82E] px-1.5 text-[9px] uppercase tracking-normal text-[#241A16] shadow-sm",
+          "min-h-8 gap-1 rounded-lg bg-[#F5B82E] px-1.5 text-[8px] min-[390px]:px-2 min-[390px]:text-[9px] uppercase tracking-normal text-[#241A16] shadow-sm",
         variant === "hero" &&
-          "min-h-12 gap-2 rounded-xl border border-[#F5B82E]/50 bg-[#241A16]/80 px-5 text-sm text-[#F5B82E] shadow-lg backdrop-blur hover:bg-[#241A16]",
+          "min-h-10 gap-2 rounded-xl border border-[#F5B82E]/60 bg-[#241A16]/75 px-4 text-xs sm:min-h-12 sm:px-5 sm:text-sm text-[#F5B82E] shadow-md backdrop-blur hover:bg-[#241A16]",
         variant === "footer" &&
           "min-h-11 gap-2 rounded-xl bg-[#F5B82E] px-5 text-xs uppercase tracking-wide text-[#241A16] shadow-md hover:bg-[#e7aa20]",
         installed && "!bg-[#FFF6DE]/20 !text-[#FFF6DE] border border-[#FFF6DE]/30",
@@ -54,6 +55,7 @@ export function PWAOverlays() {
     helpModalOpen,
     setHelpModalOpen,
   } = usePWA();
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   return (
     <>
@@ -62,7 +64,7 @@ export function PWAOverlays() {
         <div
           role="status"
           aria-live="polite"
-          className="border-b border-[#F5B82E]/30 bg-[#241A16] px-4 py-2.5 text-center text-xs font-semibold text-[#FFF6DE]"
+          className="border-b border-[#F5B82E]/30 bg-[#241A16] px-4 py-2 text-center text-xs font-semibold text-[#FFF6DE]"
         >
           <span className="inline-flex items-center gap-2">
             <Icon name="alert" size={14} className="text-[#F5B82E]" />
@@ -71,44 +73,67 @@ export function PWAOverlays() {
         </div>
       )}
 
-      {/* Tasteful automatic install banner (shown once until dismissed) */}
+      {/* Minimal floating app install icon (compact popover opens on click) */}
       {showInstallBanner && (
-        <aside
-          aria-label="Install COLOURS 2027 App"
-          className="animate-sheet fixed inset-x-3 bottom-[calc(5.6rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-2xl border border-[#F5B82E]/40 bg-[#082D50] p-4 text-white shadow-2xl lg:bottom-5 lg:left-auto lg:right-5"
-        >
-          <div className="flex items-start gap-3">
-            <img
-              src="/icons/icon-192.png"
-              alt="COLOURS 2027"
-              className="size-12 shrink-0 rounded-xl border border-white/15 object-cover"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-base uppercase leading-tight text-[#F5B82E]">
-                Get the COLOURS 2027 App
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#FFF6DE]/85">
-                Install for faster access to food stalls, maps and your festival plans.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+        <div className="fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom))] left-3 z-40 sm:left-4 lg:bottom-5 lg:left-5">
+          {popoverOpen && (
+            <aside
+              aria-label="Install COLOURS 2027 App"
+              className="animate-pop mb-2.5 w-60 rounded-2xl border border-white/15 bg-[#082D50] p-3 text-white shadow-xl"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/icons/icon-192.png"
+                    alt=""
+                    className="size-8 rounded-lg border border-white/15 object-cover"
+                  />
+                  <span className="text-xs font-bold text-[#F5B82E]">COLOURS 2027 App</span>
+                </div>
                 <button
                   type="button"
-                  onClick={() => void triggerInstall()}
-                  className="tap inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#D94332] px-3.5 text-xs font-bold text-white hover:bg-[#c53828]"
+                  onClick={() => setPopoverOpen(false)}
+                  aria-label="Close install prompt"
+                  className="grid size-6 place-items-center rounded-full text-white/75 hover:bg-white/10"
                 >
-                  <Icon name="download" size={14} /> Install Now
-                </button>
-                <button
-                  type="button"
-                  onClick={dismissBanner}
-                  className="tap inline-flex min-h-9 items-center rounded-xl border border-white/20 px-3 text-xs font-semibold text-[#FFF6DE]/80 hover:bg-white/10"
-                >
-                  Maybe Later
+                  <Icon name="close" size={13} />
                 </button>
               </div>
-            </div>
-          </div>
-        </aside>
+              <div className="mt-2.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPopoverOpen(false);
+                    void triggerInstall();
+                  }}
+                  className="tap inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#F5B82E] px-3 text-xs font-bold text-[#241A16] hover:bg-[#e7aa20]"
+                >
+                  <Icon name="download" size={13} /> Install App
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPopoverOpen(false);
+                    dismissBanner();
+                  }}
+                  className="tap inline-flex min-h-8 items-center rounded-xl border border-white/20 px-2.5 text-[11px] font-medium text-[#FFF6DE]/80 hover:bg-white/10"
+                >
+                  Hide
+                </button>
+              </div>
+            </aside>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setPopoverOpen((v) => !v)}
+            aria-label="Install COLOURS 2027 App"
+            aria-expanded={popoverOpen}
+            className="tap relative grid size-10 place-items-center overflow-hidden rounded-full border border-[#F5B82E]/60 bg-[#082D50] shadow-md transition hover:scale-105 sm:size-11"
+          >
+            <img src="/icons/icon-192.png" alt="COLOURS App" className="size-full object-cover" />
+          </button>
+        </div>
       )}
 
       {iosModalOpen && <IOSInstallModal onClose={() => setIosModalOpen(false)} />}

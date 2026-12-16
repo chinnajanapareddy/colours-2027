@@ -10,7 +10,6 @@ export default function Welcome() {
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia("(min-width: 768px)").matches : true,
   );
-  const [muted, setMuted] = useState(true);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");
@@ -23,43 +22,49 @@ export default function Welcome() {
   const videoSrc = isDesktop ? "/media/welcome-web.mp4" : "/media/welcome-mobile.mp4";
 
   return (
-    <section className="relative isolate flex min-h-[calc(100dvh-4rem)] flex-col justify-between overflow-hidden bg-[#641919] text-white">
+    <section className="relative isolate flex min-h-[calc(100dvh-4rem)] flex-col justify-between overflow-hidden bg-[#1A0E0B] text-white">
       <video
         key={videoSrc}
         src={videoSrc}
         poster={hero}
         autoPlay
         loop
-        muted={muted}
+        muted
         playsInline
-        className="absolute inset-0 -z-20 size-full object-cover opacity-75"
+        preload="metadata"
+        onEnded={(e) => {
+          e.currentTarget.currentTime = 0;
+          void e.currentTarget.play().catch(() => {});
+        }}
+        className="pointer-events-none absolute inset-0 -z-20 size-full object-cover brightness-95 saturate-110"
       />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#641919]/85 via-[#9E2424]/55 to-[#241A16]/90" />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-[#1A0E0B]/80 via-[#1A0E0B]/40 to-black/15" />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#1A0E0B]/75 via-transparent to-black/30" />
 
-      <div className="wrap relative my-auto grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="animate-rise">
-          <div className="mb-6 flex flex-wrap items-center gap-4">
-            <img src={adityaLogo} alt="Aditya University" className="h-12 w-auto object-contain sm:h-14" />
-            <span className="hidden h-8 w-px bg-white/25 sm:block" />
+      <div className="wrap relative my-auto grid items-center gap-8 py-10 sm:gap-10 sm:py-16 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="min-w-0 animate-rise">
+          <div className="mb-5 flex flex-wrap items-center gap-3 sm:mb-6 sm:gap-4">
+            <img src={adityaLogo} alt="Aditya University" className="h-10 w-auto object-contain sm:h-12" />
+            <span className="hidden h-7 w-px bg-white/25 sm:block" />
             <div>
               <p className="eyebrow text-[#F5B82E]">Aditya University Food Festival</p>
-              <p className="font-display text-xl uppercase tracking-wide">
+              <p className="font-display text-lg uppercase tracking-wide sm:text-xl">
                 COLOURS <span className="text-[#F5B82E]">’27</span>
               </p>
             </div>
           </div>
 
-          <h1 className="display-bold text-4xl text-white sm:text-6xl lg:text-7xl">
+          <h1 className="display-bold text-[2.2rem] leading-[0.96] min-[390px]:text-4xl text-white sm:text-6xl lg:text-7xl">
             <span className="text-[#F5B82E]">TASTE THE FESTIVAL.</span>
             <br />
             FEEL THE FLAVOUR.
           </h1>
 
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-[#FFF6DE]/90 sm:text-lg">
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#FFF6DE]/90 sm:mt-5 sm:text-lg">
             Three days. Endless flavours. One unforgettable street food festival at {festival.venue}.
           </p>
 
-          <div className="mt-6 flex flex-wrap gap-6 text-sm font-medium text-[#FFF6DE]">
+          <div className="mt-5 flex flex-wrap gap-4 text-xs font-medium text-[#FFF6DE] sm:mt-6 sm:gap-6 sm:text-sm">
             <span className="flex items-center gap-2">
               <Icon name="calendar" size={16} className="text-[#F5B82E]" /> {festival.dates}
             </span>
@@ -68,20 +73,13 @@ export default function Welcome() {
             </span>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Button to="/stalls" tone="tomato" size="lg" iconRight="arrow">
+          <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:mt-8 sm:gap-3">
+            <Button to="/stalls" tone="tomato" size="md" iconRight="arrow" className="sm:min-h-12 sm:px-6 sm:text-base">
               Explore Stalls
             </Button>
-            <Button to="/" tone="mustard" size="lg" icon="compass">
+            <Button to="/" tone="mustard" size="md" icon="compass" className="sm:min-h-12 sm:px-6 sm:text-base">
               Enter Festival Home
             </Button>
-            <button
-              type="button"
-              onClick={() => setMuted((m) => !m)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/25 bg-[#241A16]/70 px-4 text-xs font-bold uppercase tracking-wider text-[#FFF6DE] backdrop-blur transition hover:border-[#F5B82E]"
-            >
-              {muted ? "Unmute Video" : "Mute Video"}
-            </button>
           </div>
         </div>
 

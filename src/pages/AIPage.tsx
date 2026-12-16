@@ -27,20 +27,20 @@ export default function AIPage() {
   const agent = AGENTS.find((a) => a.id === agentId)!;
 
   return (
-    <div className="min-h-screen bg-[#FFF6DE] pb-nav text-[#241A16] lg:pb-12">
-      <div className="bg-gradient-to-br from-[#641919] via-[#9E2424] to-[#641919] pt-6 text-white sm:pt-10">
-        <div className="wrap pb-10">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="min-h-screen bg-[#FFF6DE] pb-nav text-[#241A16] lg:pb-10">
+      <div className="bg-[#241A16] pt-5 text-white sm:pt-7">
+        <div className="wrap pb-7">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="eyebrow mb-1 text-[#F5B82E]">COLOURS AI</p>
-              <h1 className="display-bold text-3xl text-white sm:text-5xl">
+              <p className="eyebrow mb-0.5 text-[#F5B82E]">COLOURS AI</p>
+              <h1 className="display-bold text-2xl text-white sm:text-4xl">
                 ASK. DISCOVER. <span className="text-[#F5B82E]">FEAST.</span>
               </h1>
             </div>
             <StatusPill />
           </div>
 
-          <div role="tablist" aria-label="AI agents" className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
+          <div role="tablist" aria-label="AI agents" className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
             {AGENTS.map((a) => {
               const active = a.id === agentId;
               return (
@@ -50,18 +50,18 @@ export default function AIPage() {
                   aria-selected={active}
                   onClick={() => setQuery({ agent: a.id })}
                   className={cn(
-                    "tap flex min-w-[11.5rem] shrink-0 snap-start items-center gap-3 rounded-2xl border p-3.5 text-left transition-all sm:min-w-0",
+                    "tap flex min-w-[9.5rem] shrink-0 snap-start items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all sm:min-w-0",
                     active
-                      ? "border-[#F5B82E] bg-white text-[#241A16] shadow-xl"
-                      : "border-white/15 bg-[#241A16]/45 text-[#FFF6DE] hover:bg-[#241A16]/70",
+                      ? "border-[#F5B82E] bg-white text-[#241A16] shadow-md"
+                      : "border-white/15 bg-white/8 text-[#FFF6DE] hover:bg-white/14",
                   )}
                 >
-                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", a.colour, a.text)}>
-                    <Icon name={a.icon} size={19} />
+                  <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", a.colour, a.text)}>
+                    <Icon name={a.icon} size={16} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[0.62rem] font-bold uppercase tracking-wider opacity-75">{a.tagline}</span>
-                    <span className="block truncate font-display text-base uppercase leading-tight">
+                    <span className="block text-[0.58rem] font-bold uppercase tracking-wider opacity-70">{a.tagline}</span>
+                    <span className="block truncate font-display text-sm uppercase leading-tight">
                       {a.name.replace(" Agent", "")}
                     </span>
                   </span>
@@ -73,7 +73,7 @@ export default function AIPage() {
         <BrushDivider fill="#FFF6DE" className="-mt-4" />
       </div>
 
-      <div className="wrap pt-6">
+      <div className="wrap pt-5">
         {agentId === "dayplan" ? <DayPlanAgent /> : <ChatAgent key={agentId} agent={agent} />}
       </div>
     </div>
@@ -169,47 +169,47 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
   };
 
   return (
-    <div className="grid gap-6 pb-6 lg:grid-cols-[1fr_24rem]">
+    <div className="grid gap-5 pb-6 lg:grid-cols-[1fr_22rem]">
       <section
         aria-label={`${agent.name} conversation`}
-        className="card-fest flex h-[calc(100dvh-23rem)] min-h-[22rem] flex-col overflow-hidden lg:h-[40rem]"
+        className="flex h-[calc(100dvh-19rem)] min-h-[20rem] flex-col overflow-hidden rounded-2xl border border-[#241A16]/12 bg-white shadow-sm lg:h-[34rem]"
       >
-        <header className="flex items-center gap-3 bg-[#641919] px-5 py-3.5 text-white">
-          <span className={cn("grid size-10 place-items-center rounded-xl", agent.colour, agent.text)}>
-            <Icon name={agent.icon} size={19} />
+        <header className="flex items-center gap-2.5 bg-[#241A16] px-4 py-2.5 text-white">
+          <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", agent.colour, agent.text)}>
+            <Icon name={agent.icon} size={15} />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate font-display text-lg uppercase leading-none">{agent.name}</h2>
-            <p className="mt-1 truncate text-xs text-[#FFF6DE]/80">{agent.blurb}</p>
+            <h2 className="truncate text-sm font-bold leading-tight">{agent.name}</h2>
+            <p className="truncate text-[11px] text-[#FFF6DE]/75">{agent.blurb}</p>
           </div>
         </header>
 
-        <div ref={logRef} className="flex-1 space-y-3 overflow-y-auto bg-[#FFF6DE]/50 p-4 sm:p-5" role="log" aria-live="polite">
+        <div ref={logRef} className="flex-1 space-y-2.5 overflow-y-auto bg-[#FFF6DE]/40 p-3.5 sm:p-4" role="log" aria-live="polite">
           {msgs.length === 0 && (
             <div className="animate-rise">
-              <div className="max-w-[88%] rounded-2xl rounded-tl-md border border-[#241A16]/10 bg-white p-4 text-sm leading-relaxed text-[#241A16] shadow-sm">
+              <div className="max-w-[88%] rounded-xl rounded-tl-sm border border-[#241A16]/10 bg-white px-3.5 py-2.5 text-[13px] leading-relaxed text-[#241A16]">
                 Welcome to the <strong className="text-[#9E2424]">{agent.name}</strong>! {agent.blurb}
               </div>
               {!online && (
-                <p className="mt-3 flex max-w-[92%] gap-2 rounded-2xl border border-[#D94332]/30 bg-[#FFF6DE] p-3 text-xs font-medium text-[#641919]">
-                  <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-[#D94332]" />
+                <p className="mt-2.5 flex max-w-[92%] gap-2 rounded-xl border border-[#D94332]/30 bg-[#FFF6DE] p-2.5 text-xs font-medium text-[#641919]">
+                  <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-[#D94332]" />
                   You&apos;re offline! AI assistants require an internet connection to query live festival data.
                 </p>
               )}
               {online && !aiConnected && (
-                <p className="mt-3 flex max-w-[92%] gap-2 rounded-2xl border border-dashed border-[#F28C28]/40 bg-white p-3 text-xs text-[#78665A]">
-                  <Icon name="info" size={16} className="mt-0.5 shrink-0 text-[#F28C28]" />
+                <p className="mt-2.5 flex max-w-[92%] gap-2 rounded-xl border border-dashed border-[#F28C28]/40 bg-white p-2.5 text-xs text-[#78665A]">
+                  <Icon name="info" size={15} className="mt-0.5 shrink-0 text-[#F28C28]" />
                   The interface is ready; connect the backend URL or AI keys to enable live responses.
                 </p>
               )}
-              <p className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-[#78665A]">Try asking</p>
-              <div className="flex flex-wrap gap-2">
+              <p className="mb-1.5 mt-4 text-[11px] font-bold uppercase tracking-wider text-[#78665A]">Try asking</p>
+              <div className="flex flex-wrap gap-1.5">
                 {agent.starters.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => send(s)}
-                    className="tap min-h-9 rounded-full border border-[#241A16]/12 bg-white px-4 text-left text-xs font-semibold text-[#241A16] transition hover:border-[#F28C28] hover:bg-[#F5B82E]/25"
+                    className="tap min-h-8 rounded-full border border-[#241A16]/12 bg-white px-3 text-left text-xs font-medium text-[#241A16] transition hover:border-[#F28C28] hover:bg-[#F5B82E]/20"
                   >
                     {s}
                   </button>
@@ -222,14 +222,14 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
             <Bubble key={m.id} m={m} onRetry={send} />
           ))}
           {pending && (
-            <div className="max-w-[70%] space-y-2 rounded-2xl rounded-tl-md border border-[#241A16]/10 bg-white p-4" aria-label="Assistant is typing">
-              <Skeleton className="h-3 w-40" />
-              <Skeleton className="h-3 w-28" />
+            <div className="max-w-[65%] space-y-1.5 rounded-xl rounded-tl-sm border border-[#241A16]/10 bg-white p-3" aria-label="Assistant is typing">
+              <Skeleton className="h-2.5 w-36" />
+              <Skeleton className="h-2.5 w-24" />
             </div>
           )}
         </div>
 
-        <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-[#241A16]/10 bg-white p-3">
+        <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-[#241A16]/10 bg-white p-2.5">
           <label htmlFor="ai-input" className="sr-only">
             Message {agent.name}
           </label>
@@ -240,15 +240,15 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
             placeholder={agent.id === "map" ? "Ask for a stall or route…" : "Ask about food, stalls, offers…"}
             enterKeyHint="send"
             autoComplete="off"
-            className="min-h-11 flex-1 rounded-2xl border border-[#241A16]/12 bg-[#FFF6DE]/60 px-4 text-sm text-[#241A16] placeholder:text-[#78665A]/70 focus:border-[#F28C28] focus:outline-none"
+            className="min-h-10 min-w-0 flex-1 rounded-xl border border-[#241A16]/12 bg-[#FFF6DE]/50 px-3.5 text-[13px] text-[#241A16] placeholder:text-[#78665A]/70 focus:border-[#F28C28] focus:outline-none"
           />
-          <Button type="submit" tone="tomato" className="size-11 !px-0" aria-label="Send message" disabled={!text.trim() || pending}>
-            <Icon name="send" size={17} />
+          <Button type="submit" tone="tomato" className="size-10 shrink-0 !rounded-xl !px-0" aria-label="Send message" disabled={!text.trim() || pending}>
+            <Icon name="send" size={15} />
           </Button>
         </form>
       </section>
 
-      <aside className="space-y-5">
+      <aside className="space-y-4">
         {agent.id === "recommend" && <RecommendPanel budget={budget} setBudget={setBudget} diet={diet} setDiet={setDiet} />}
         {agent.id === "map" && <MapPanel />}
         {agent.id === "chat" && <ChatPanel />}
@@ -261,29 +261,29 @@ function Bubble({ m, onRetry }: { m: Msg; onRetry: (t: string) => void }) {
   if (m.role === "user") {
     return (
       <div className="animate-pop flex justify-end">
-        <p className="max-w-[85%] rounded-2xl rounded-tr-md bg-[#D94332] px-4 py-2.5 text-sm font-semibold text-white shadow-sm">{m.text}</p>
+        <p className="max-w-[85%] rounded-xl rounded-tr-sm bg-[#9E2424] px-3.5 py-2 text-[13px] font-medium text-white">{m.text}</p>
       </div>
     );
   }
-  const tone = m.role === "error" ? "border-[#D94332]/40 bg-[#D94332]/10" : "border-[#241A16]/10 bg-white";
+  const tone = m.role === "error" ? "border-[#D94332]/35 bg-[#D94332]/10" : "border-[#241A16]/10 bg-white";
   return (
-    <div className="animate-pop max-w-[92%]">
-      <div className={cn("rounded-2xl rounded-tl-md border p-4 text-sm leading-relaxed text-[#241A16] shadow-sm", tone)} role={m.role === "error" ? "alert" : undefined}>
+    <div className="animate-pop max-w-[90%]">
+      <div className={cn("rounded-xl rounded-tl-sm border px-3.5 py-2.5 text-[13px] leading-relaxed text-[#241A16]", tone)} role={m.role === "error" ? "alert" : undefined}>
         <p className="whitespace-pre-wrap">{m.text}</p>
         {m.stallIds && m.stallIds.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {m.stallIds.map((id) => {
               const s = stallById(id);
               return s ? (
-                <Link key={id} to={`/map?stall=${id}`} className="tap inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#9E2424] px-3.5 text-xs font-bold text-white hover:bg-[#D94332]">
-                  <Icon name="pin" size={13} /> {s.name}
+                <Link key={id} to={`/map?stall=${id}`} className="tap inline-flex min-h-8 items-center gap-1 rounded-full bg-[#9E2424] px-3 text-xs font-bold text-white hover:bg-[#D94332]">
+                  <Icon name="pin" size={12} /> {s.name}
                 </Link>
               ) : null;
             })}
           </div>
         )}
         {m.links && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {m.links.map((l) => (
               <Button key={l.to} to={l.to} tone="tomato" size="sm" iconRight="arrow">
                 {l.label}
@@ -292,7 +292,7 @@ function Bubble({ m, onRetry }: { m: Msg; onRetry: (t: string) => void }) {
           </div>
         )}
         {m.retry && (
-          <Button tone="mustard" size="sm" icon="refresh" className="mt-3" onClick={() => onRetry(m.retry!)}>
+          <Button tone="mustard" size="sm" icon="refresh" className="mt-2.5" onClick={() => onRetry(m.retry!)}>
             Try again
           </Button>
         )}

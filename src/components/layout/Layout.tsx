@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import { BrushDivider, Button, Logo, Marquee } from "../ui/primitives";
 import { ToastHost } from "../ui/toast";
 import { InstallAppButton, PWAOverlays } from "../pwa/PWAUI";
+import { FloatingChat } from "../ai/FloatingChat";
 import { usePlan } from "@/lib/plan";
 
 const BOTTOM: { to: string; label: string; icon: IconName }[] = [
@@ -64,7 +65,7 @@ function Header() {
       </a>
 
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#641919]/95 text-white backdrop-blur-md">
-        <div className="wrap flex h-16 items-center justify-between gap-2 sm:gap-4 lg:h-[4.5rem]">
+        <div className="wrap flex h-14 items-center justify-between gap-1.5 sm:h-16 sm:gap-4 lg:h-[4.25rem]">
           <Link to="/" aria-label="COLOURS 2027 home" className="shrink-0">
             <span className="hidden sm:block">
               <Logo />
@@ -176,7 +177,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-[1.6rem] border border-white/12 bg-[#241A16]/95 p-1.5 backdrop-blur-xl shadow-[0_18px_40px_-10px_rgba(36,26,22,0.75)] lg:hidden"
+      className="fixed inset-x-2.5 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-2xl border border-white/12 bg-[#241A16]/95 p-1 backdrop-blur-xl shadow-[0_14px_34px_-10px_rgba(36,26,22,0.7)] lg:hidden"
     >
       <ul className="grid grid-cols-5 gap-1">
         {BOTTOM.map((b) => (
@@ -184,13 +185,13 @@ function BottomNav() {
             <Link
               to={b.to}
               exact={b.to === "/"}
-              className="group relative flex min-h-[3.35rem] flex-col items-center justify-center gap-1 rounded-2xl text-[0.65rem] font-semibold text-[#FFF6DE]/70 transition-all active:scale-95"
-              activeClassName="!bg-[#D94332] !text-white shadow-md"
+              className="group relative flex min-h-[3.05rem] flex-col items-center justify-center gap-0.5 rounded-xl text-[0.62rem] font-semibold text-[#FFF6DE]/75 transition-all active:scale-95"
+              activeClassName="!bg-[#D94332] !text-white shadow-sm"
             >
-              <Icon name={b.icon} size={20} stroke={2.1} />
+              <Icon name={b.icon} size={18} stroke={2.1} />
               <span>{b.label}</span>
               {b.to === "/plan" && plan.items.length > 0 && (
-                <span className="absolute right-3 top-1.5 grid size-4 place-items-center rounded-full bg-[#F5B82E] text-[0.6rem] font-bold text-[#241A16]">
+                <span className="absolute right-2.5 top-1 grid size-4 place-items-center rounded-full bg-[#F5B82E] text-[0.58rem] font-bold text-[#241A16]">
                   {plan.items.length}
                 </span>
               )}
@@ -292,6 +293,7 @@ export function Layout({ children, hideFooter }: { children: ReactNode; hideFoot
       </main>
       {!hideFooter && <Footer />}
       <BottomNav />
+      <FloatingChat />
       <ToastHost />
       <PWAOverlays />
     </div>

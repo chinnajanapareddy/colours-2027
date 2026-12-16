@@ -349,14 +349,14 @@ export function Logo({ compact }: { light?: boolean; compact?: boolean }) {
       <img
         src={adityaLogo}
         alt="Aditya University"
-        className={cn("w-auto shrink-0 object-contain", compact ? "h-6" : "h-9")}
+        className={cn("w-auto shrink-0 object-contain", compact ? "h-[18px] min-[390px]:h-5" : "h-9")}
       />
-      <span className={cn("w-px shrink-0 bg-white/25", compact ? "h-4" : "h-6")} />
+      <span className={cn("w-px shrink-0 bg-white/25", compact ? "h-3.5" : "h-6")} />
       <span className="flex flex-col leading-none">
         <span
           className={cn(
             "font-display uppercase tracking-wide text-white",
-            compact ? "text-[13px]" : "text-base sm:text-lg",
+            compact ? "text-[11px] min-[390px]:text-xs" : "text-base sm:text-lg",
           )}
         >
           COLOURS <span className="text-[#F5B82E]">’27</span>
