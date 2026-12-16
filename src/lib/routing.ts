@@ -7,40 +7,40 @@ export interface Pt {
 }
 
 const SIDE_LABEL: Record<string, string> = {
-  top: "Top Boundary Row",
-  right: "East (Right) Boundary Row",
-  bottom: "Bottom Boundary Row",
-  left: "West (Left) Boundary Row",
+  top: "Top Row (Ferris Wheel Side)",
+  right: "Right Row (East Perimeter)",
+  bottom: "Bottom Row (Entrance Side)",
+  left: "Left Row (West Perimeter)",
   pending: "Perimeter Row",
 };
 
 const LANDMARK: Record<string, string> = {
-  gate: "Main Entrance (Front / Bottom Gate)",
-  "gate-in": "Entrance Promenade",
-  "s-left": "Bottom-West Walkway",
-  "s-right": "Bottom-East Walkway",
-  sw: "South-West Corner (First Aid & Water)",
-  se: "South-East Corner",
-  "w-mid": "West Perimeter Aisle",
-  nw: "North-West Corner",
+  gate: "Main Entrance Archway",
+  "gate-in": "Central Blue-White Pavilion",
+  "s-left": "Bottom-Left Walkway",
+  "s-right": "Bottom-Right Walkway",
+  sw: "South-West Corner (Water)",
+  se: "South-East Corner (Water)",
+  "w-mid": "Left Perimeter Promenade",
+  nw: "North-West Corner (First Aid)",
   "n-mid": "Top Perimeter Promenade",
   ne: "North-East Corner (Washrooms)",
-  "e-mid": "East Perimeter Aisle",
+  "e-mid": "Right Perimeter Promenade",
 };
 
-// Perimeter aisle nodes matching the 1600x900 aerial photograph walkways (central ground kept open)
+// Perimeter inner promenade walkway matching 1024x576 festival-ground-topview.jpg
 const WALKWAY_NODES: { id: string; x: number; y: number }[] = [
   { id: "gate", x: MAIN_ENTRANCE.x, y: MAIN_ENTRANCE.y },
-  { id: "gate-in", x: 800, y: 662 },
-  { id: "s-left", x: 480, y: 662 },
-  { id: "s-right", x: 1120, y: 662 },
-  { id: "sw", x: 215, y: 662 },
-  { id: "se", x: 1385, y: 662 },
-  { id: "w-mid", x: 255, y: 445 },
-  { id: "nw", x: 295, y: 232 },
-  { id: "n-mid", x: 800, y: 232 },
-  { id: "ne", x: 1305, y: 232 },
-  { id: "e-mid", x: 1345, y: 445 },
+  { id: "gate-in", x: 512, y: 454 },
+  { id: "s-left", x: 300, y: 454 },
+  { id: "s-right", x: 724, y: 454 },
+  { id: "sw", x: 86, y: 454 },
+  { id: "se", x: 938, y: 454 },
+  { id: "w-mid", x: 86, y: 285 },
+  { id: "nw", x: 86, y: 120 },
+  { id: "n-mid", x: 512, y: 120 },
+  { id: "ne", x: 938, y: 120 },
+  { id: "e-mid", x: 938, y: 285 },
 ];
 
 const WALKWAY_EDGES: [string, string][] = [
@@ -79,7 +79,7 @@ export function slotDoor(s: Slot): Pt {
   const map = buildAerialSlotMap(slots);
   const rect = map.get(s.id);
   const box = rect ?? { x: s.x, y: s.y, w: s.width, h: s.height, side: s.side as "top" | "right" | "bottom" | "left" };
-  const pad = 10;
+  const pad = 6;
   switch (box.side) {
     case "top":
       return { x: box.x + box.w / 2, y: box.y + box.h + pad };
@@ -152,7 +152,7 @@ export function routeToSlot(slot: Slot): RouteResult {
   const landmarks = ids.filter((id) => LANDMARK[id] && id !== "gate" && id !== "gate-in");
   const numLabel = slot.stallNumber ?? slot.number;
   const steps = [
-    `Start at ${LANDMARK.gate}`,
+    `Start at ${LANDMARK.gate} (Bottom Center)`,
     ...landmarks.map((id) => `Walk via ${LANDMARK[id]}`),
     `Arrive at Stall #${numLabel} on the ${SIDE_LABEL[effectiveSide] ?? "Perimeter Row"}`,
   ];

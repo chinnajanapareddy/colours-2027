@@ -31,9 +31,9 @@ const AI_PROMPTS = [
   "Where is stall 27?",
   "Where can I find biryani?",
   "Show all game stalls",
+  "Which stalls are pending?",
+  "How do I reach stall 2 from the entrance?",
   "Where is the main entrance?",
-  "How do I reach the nearest food stall?",
-  "Which stalls sell vegetarian food?",
 ];
 
 export default function MapPage() {
@@ -238,12 +238,12 @@ export default function MapPage() {
               : "grid gap-4 lg:grid-cols-[1fr_360px]"
           }
         >
-          {/* Aerial Viewport */}
+          {/* Aerial Viewport — object-contain (16:9 preserveAspectRatio="xMidYMid meet") with zero cropping */}
           <div
             className={
               fullscreen
                 ? "relative min-h-[60vh] overflow-hidden rounded-3xl border border-white/15 shadow-2xl"
-                : "relative aspect-[16/10] min-h-[340px] w-full overflow-hidden rounded-3xl border-2 border-[#641919]/20 shadow-xl sm:aspect-[16/9]"
+                : "relative aspect-[16/9] w-full overflow-hidden rounded-3xl border-2 border-[#641919]/20 bg-[#1F120C] shadow-xl"
             }
           >
             {viewMode === "geo" && geoMapConfigured && geoPoints.length > 0 ? (
@@ -374,10 +374,10 @@ export default function MapPage() {
           <div className="no-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
             {(
               [
-                ["all", `All ${stalls.length}`, "#F5B82E"],
+                ["all", `All ${stalls.length}`, "#FACC15"],
                 ["confirmed", `Confirmed (${confirmedCount})`, "#241A16"],
                 ["food", "Food", "#F97316"],
-                ["games", "Games", "#0284C7"],
+                ["games", "Games", "#2563EB"],
                 ["pending", `Pending (${pendingCount})`, "#64748B"],
                 ["veg", "Veg", "#16A34A"],
                 ["nonveg", "Non-Veg", "#D94332"],
@@ -539,9 +539,9 @@ export default function MapPage() {
                         backgroundColor: isSel
                           ? "#EC4899"
                           : !isConfirmed
-                            ? "#94A3B8"
+                            ? "#9CA3AF"
                             : s.mainCategory === "games"
-                              ? "#0284C7"
+                              ? "#2563EB"
                               : "#F97316",
                       }}
                     >

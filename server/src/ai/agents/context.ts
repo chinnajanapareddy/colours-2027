@@ -422,9 +422,10 @@ function loadFallbackRaw(): FestivalContextData {
         id: "main-entrance",
         name: raw.map?.entrance?.label ?? "Main Entrance",
         type: "entrance",
-        description: "Primary visitor entry gate on the west side of the festival ground.",
-        x: raw.map?.entrance?.x ?? 20,
-        y: raw.map?.entrance?.y ?? 360,
+        description:
+          "COLOURS '27 Main Entrance Archway at the Front / Bottom Center of Aditya University festival ground (open central field with 152 stalls arranged 38 Top, 38 Bottom, 38 Left, 38 Right).",
+        x: 512,
+        y: 516,
         status: "active",
       },
     ],
@@ -617,9 +618,12 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
         id: f.id,
         name: f.name,
         type: f.type,
-        description: f.description,
-        x: f.x,
-        y: f.y,
+        description:
+          f.id === "main-entrance" || f.type === "entrance"
+            ? "COLOURS '27 Main Entrance Archway at the Front / Bottom Center of the rectangular Aditya University festival ground (open central ground, 152 stalls arranged 38 per side: Top, Bottom, Left, Right)."
+            : f.description,
+        x: f.id === "main-entrance" || f.type === "entrance" ? 512 : f.x,
+        y: f.id === "main-entrance" || f.type === "entrance" ? 516 : f.y,
         lat: f.lat,
         lng: f.lng,
         status: f.status,
