@@ -217,17 +217,18 @@ export class AIProviderRegistry {
           timeoutMs: Math.min(req.timeoutMs ?? this.defaultTimeoutMs, remainingMs),
         });
         const latencyMs = Date.now() - start;
+        const usedModel = out.model ?? candidate.def.defaultModel;
         candidate.successes += 1;
         candidate.totalLatencyMs += latencyMs;
         candidate.cooldownUntil = null;
         candidate.lastError = null;
 
-        void this.recordUsage(candidate.def.id, candidate.def.defaultModel, req.capability, "success", latencyMs, out.tokensIn, out.tokensOut);
+        void this.recordUsage(candidate.def.id, usedModel, req.capability, "success", latencyMs, out.tokensIn, out.tokensOut);
 
         return {
           text: out.text,
           providerId: candidate.def.id,
-          model: candidate.def.defaultModel,
+          model: usedModel,
           latencyMs,
           tokensIn: out.tokensIn,
           tokensOut: out.tokensOut,

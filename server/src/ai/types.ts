@@ -81,4 +81,4 @@ export type ProviderExecutor = (
   def: ProviderDefinition,
   apiKey: string,
   req: AICompletionRequest,
-) => Promise<{ text: string; tokensIn?: number; tokensOut?: number }>;
+) => Promise<{ text: string; model?: string; tokensIn?: number; tokensOut?: number }>;
