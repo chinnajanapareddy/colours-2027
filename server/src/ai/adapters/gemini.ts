@@ -30,17 +30,12 @@ export async function executeGemini(
       parts: [{ text: m.content }],
     }));
 
-  const body: Record<string, unknown> = {
+  const bodyBase: Record<string, unknown> = {
     contents,
-    generationConfig: {
-      temperature: req.temperature ?? 0.4,
-      maxOutputTokens: req.maxTokens ?? 1400,
-      ...(req.jsonMode ? { responseMimeType: "application/json" } : {}),
-    },
   };
 
   if (systemParts.length > 0) {
-    body.systemInstruction = { parts: systemParts };
+    bodyBase.systemInstruction = { parts: systemParts };
   }
 
   const totalBudgetMs = req.timeoutMs ?? 25000;
@@ -49,11 +44,20 @@ export async function executeGemini(
 
   for (const model of models) {
     const remainingMs = deadline - Date.now();
-    if (remainingMs < 1500) break;
+    if (remainingMs < 2000) break;
 
+    const attemptTimeoutMs = models.length > 1 ? Math.min(12000, remainingMs) : remainingMs;
     const url = `${base}/models/${model}:generateContent`;
+    const generationConfig: Record<string, unknown> = {
+      temperature: req.temperature ?? 0.4,
+      maxOutputTokens: Math.max(req.maxTokens ?? 4096, 4096),
+      ...(req.jsonMode ? { responseMimeType: "application/json" } : {}),
+      ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+    };
+    const body = { ...bodyBase, generationConfig };
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), remainingMs);
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
 
     try {
       const res = await fetch(url, {
@@ -78,17 +82,27 @@ export async function executeGemini(
       }
 
       const data = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        candidates?: Array<{
+          finishReason?: string;
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
         usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
       };
 
+      const candidate = data.candidates?.[0];
       const text =
-        data.candidates?.[0]?.content?.parts
+        candidate?.content?.parts
           ?.map((p) => p.text ?? "")
           .join("")
           .trim() ?? "";
 
       if (!text) throw new Error(`gemini (${model}) returned empty completion`);
+
+      // Retry next fallback model if JSON response was cut off mid-output
+      if (req.jsonMode && candidate?.finishReason === "MAX_TOKENS" && !text.endsWith("}") && !text.endsWith("]")) {
+        lastError = new Error(`gemini (${model}) truncated JSON response at MAX_TOKENS`);
+        continue;
+      }
 
       return {
         text,
@@ -101,7 +115,7 @@ export async function executeGemini(
       if (typedErr.status && !isRetryableModelError(typedErr.status)) {
         throw typedErr;
       }
-      if (typedErr.name === "AbortError") throw typedErr;
+      // On timeout/abort or network hiccup, continue to next fallback model if budget remains
     } finally {
       clearTimeout(timer);
     }

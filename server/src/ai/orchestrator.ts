@@ -141,10 +141,21 @@ export class AIOrchestrator {
     const validStalls = new Set(fullCtx.stalls.map((s) => s.id));
     const validDishes = new Set(fullCtx.menuItems.map((m) => m.id));
 
-    const reply =
-      typeof parsed?.reply === "string" && parsed.reply.trim()
-        ? parsed.reply.trim()
-        : result.text;
+    let reply = "";
+    if (typeof parsed?.reply === "string" && parsed.reply.trim()) {
+      reply = parsed.reply.trim();
+    } else {
+      const partialReply = result.text.match(/"reply"\s*:\s*"((?:\\.|[^"\\])*)"/);
+      if (partialReply?.[1]) {
+        try {
+          reply = JSON.parse(`"${partialReply[1]}"`);
+        } catch {
+          reply = partialReply[1].replace(/\\n/g, "\n").replace(/\\"/g, '"');
+        }
+      } else {
+        reply = result.text;
+      }
+    }
 
     const stallIds = Array.isArray(parsed?.stallIds)
       ? parsed.stallIds.filter((id): id is string => typeof id === "string" && validStalls.has(id))
@@ -224,7 +235,7 @@ export class AIOrchestrator {
       parsedValue && typeof parsedValue === "object" && !Array.isArray(parsedValue)
         ? (parsedValue as Record<string, unknown>)
         : null;
-    const rawItems = Array.isArray(parsedValue)
+    const rawItems: unknown[] = Array.isArray(parsedValue)
       ? parsedValue
       : Array.isArray(parsedObj?.items)
         ? parsedObj.items
@@ -234,7 +245,20 @@ export class AIOrchestrator {
             ? parsedObj.plan
             : Array.isArray(parsedObj?.schedule)
               ? parsedObj.schedule
-              : [];
+              : Array.isArray(parsedObj?.stops)
+                ? parsedObj.stops
+                : Array.isArray(parsedObj?.timeline)
+                  ? parsedObj.timeline
+                  : parsedObj
+                    ? (Object.values(parsedObj).find((v) => Array.isArray(v)) as unknown[] | undefined) ?? []
+                    : [];
+
+    const dishToStall = new Map<string, string>();
+    for (const m of fullCtx.menuItems) {
+      if (m.available && !dishToStall.has(m.name.toLowerCase())) {
+        dishToStall.set(m.name.toLowerCase(), m.stallId);
+      }
+    }
 
     const stallByKey = new Map<string, string>();
     for (const s of fullCtx.stalls) {
@@ -249,8 +273,17 @@ export class AIOrchestrator {
     const resolveVerifiedStallId = (rec: Record<string, unknown>): string | undefined => {
       for (const candidate of [rec.stallId, rec.stall_id, rec.stall, rec.stallName]) {
         if (typeof candidate !== "string") continue;
-        const found = stallByKey.get(candidate.trim().toLowerCase());
+        const norm = candidate.trim().toLowerCase();
+        const found = stallByKey.get(norm);
         if (found) return found;
+        const partial = fullCtx.stalls.find(
+          (s) => norm.includes(s.id.toLowerCase()) || norm.includes(s.name.toLowerCase()),
+        );
+        if (partial) return partial.id;
+      }
+      if (typeof rec.dishName === "string") {
+        const byDish = dishToStall.get(rec.dishName.trim().toLowerCase());
+        if (byDish) return byDish;
       }
       return undefined;
     };
