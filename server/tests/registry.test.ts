@@ -104,4 +104,14 @@ describe("AIProviderRegistry", () => {
       registry.complete({ messages: [{ role: "user", content: "hi" }], capability: "chat" }),
     ).rejects.toBeInstanceOf(NoAIProviderAvailableError);
   });
+
+  it("supports configurable XAI_MODEL override while defaulting xai to grok-4.7", () => {
+    const defaultReg = new AIProviderRegistry(loadEnv({ NODE_ENV: "test", XAI_API_KEY: "test-key" }));
+    expect(defaultReg.listHealth().find((p) => p.id === "xai")?.defaultModel).toBe("grok-4.7");
+
+    const customReg = new AIProviderRegistry(
+      loadEnv({ NODE_ENV: "test", XAI_API_KEY: "test-key", XAI_MODEL: "grok-3-mini" }),
+    );
+    expect(customReg.listHealth().find((p) => p.id === "xai")?.defaultModel).toBe("grok-3-mini");
+  });
 });

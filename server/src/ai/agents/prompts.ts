@@ -13,25 +13,25 @@ export interface AgentTaskProfile {
 export const AGENT_TASK_PROFILES: Record<AgentId, AgentTaskProfile> = {
   chat: {
     capability: "chat",
-    preferredProviders: ["gemini", "groq", "openai", "anthropic", "openrouter"],
+    preferredProviders: ["gemini", "groq", "openai", "xai", "anthropic", "openrouter"],
     jsonMode: true,
     temperature: 0.4,
   },
   recommend: {
     capability: "structured_json",
-    preferredProviders: ["gemini", "openai", "groq", "deepseek", "anthropic"],
+    preferredProviders: ["gemini", "openai", "groq", "xai", "deepseek", "anthropic"],
     jsonMode: true,
     temperature: 0.3,
   },
   map: {
     capability: "reasoning",
-    preferredProviders: ["gemini", "openai", "anthropic", "deepseek", "openrouter"],
+    preferredProviders: ["gemini", "openai", "xai", "anthropic", "deepseek", "openrouter"],
     jsonMode: true,
     temperature: 0.2,
   },
   dayplan: {
     capability: "structured_json",
-    preferredProviders: ["gemini", "openai", "groq", "mistral", "openrouter"],
+    preferredProviders: ["gemini", "openai", "groq", "xai", "mistral", "openrouter"],
     jsonMode: true,
     temperature: 0.35,
   },

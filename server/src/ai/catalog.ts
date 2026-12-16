@@ -94,7 +94,7 @@ export const BUILTIN_PROVIDERS: ProviderDefinition[] = [
     protocol: "openai-compatible",
     envKey: "XAI_API_KEY",
     baseUrl: "https://api.x.ai/v1",
-    defaultModel: "grok-2-latest",
+    defaultModel: "grok-4.7",
     capabilities: ["chat", "reasoning", "structured_json"],
     priority: 26,
   },

@@ -45,6 +45,7 @@ const EnvSchema = z.object({
   COHERE_API_KEY: z.string().optional(),
   DEEPSEEK_API_KEY: z.string().optional(),
   XAI_API_KEY: z.string().optional(),
+  XAI_MODEL: z.string().optional(),
   PERPLEXITY_API_KEY: z.string().optional(),
 
   // Fast / Open-Weight Inference

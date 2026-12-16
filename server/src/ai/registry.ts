@@ -65,7 +65,11 @@ export class AIProviderRegistry {
 
     for (const def of BUILTIN_PROVIDERS) {
       const rawKey = envSource[def.envKey as keyof Env] as string | undefined;
-      this.registerProvider(def, splitKeys(rawKey));
+      const resolvedDef =
+        def.id === "xai" && envSource.XAI_MODEL?.trim()
+          ? { ...def, defaultModel: envSource.XAI_MODEL.trim() }
+          : def;
+      this.registerProvider(resolvedDef, splitKeys(rawKey));
     }
 
     for (const custom of parseCustomProviders(envSource.CUSTOM_AI_PROVIDERS)) {
