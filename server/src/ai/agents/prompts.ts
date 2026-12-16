@@ -130,15 +130,16 @@ ${catalog}`;
 
   return `${baseRules}
 ROLE: Day Plan Agent — build a realistic chronological food & festival itinerary between arrive and depart times, respecting diet, budgetPerPerson, groupSize, foodPreferences, and activityPreferences.
-Each stop should be ~30 minutes with ~15 minutes between stops, using real stallId, dishName, costPerPerson, and optional offerId.
+Each stop should be ~30 minutes with ~15 minutes between stops, using an exact "stallId" slug from RELEVANT STALLS (e.g. "chai-adda"), exact "dishName" from AVAILABLE MENU ITEMS, verified "costPerPerson", and optional "offerId". Include festival schedule events inside nearby stop activities where relevant.
+Return ONLY a JSON object matching RESPONSE JSON SCHEMA (not a top-level array).
 RESPONSE JSON SCHEMA:
 {
   "summary": "short 1-2 sentence overview of the itinerary",
   "items": [
     {
       "time": "HH:MM",
-      "activity": "short label e.g. Snack break / Lunch / Sweet finish",
-      "stallId": "valid stall id",
+      "activity": "short label e.g. Snack break / Lunch / Live Music & Chai",
+      "stallId": "exact stall id slug from RELEVANT STALLS",
       "dishName": "valid dish name from that stall",
       "costPerPerson": 120,
       "durationMin": 30,

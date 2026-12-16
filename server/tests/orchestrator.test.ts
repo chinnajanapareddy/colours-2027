@@ -96,4 +96,53 @@ describe("AIOrchestrator", () => {
     expect(plan.items[0].stallId).toBe("momo-mandala");
     expect(plan.items[0].offerId).toBe("momo-bogo");
   });
+
+  it("resolves verified stall names and top-level arrays in DayPlanReply", async () => {
+    const registry = new AIProviderRegistry(loadEnv({ NODE_ENV: "test" }));
+    registry.registerProvider(
+      {
+        id: "mock-array-planner",
+        name: "Mock Array Planner",
+        protocol: "openai-compatible",
+        envKey: "GEMINI_API_KEY",
+        baseUrl: "https://example.invalid",
+        defaultModel: "mock-gemini",
+        capabilities: ["chat", "structured_json"],
+        priority: 1,
+      },
+      ["test-key"],
+      async () => ({
+        text: JSON.stringify([
+          {
+            time: "17:30",
+            activity: "Tea break",
+            stallId: "Chai Adda",
+            dishName: "Kulhad Masala Chai",
+            durationMin: 30,
+          },
+          {
+            time: "18:30",
+            activity: "Invalid stop",
+            stallId: "Not A Real Stall",
+            durationMin: 30,
+          },
+        ]),
+      }),
+    );
+
+    const orchestrator = new AIOrchestrator(registry);
+    const plan = await orchestrator.runDayPlan({
+      date: "2027-01-07",
+      arrive: "17:00",
+      depart: "21:00",
+      budgetPerPerson: 300,
+      groupSize: 1,
+      diet: "veg",
+      foodPreferences: ["chai"],
+      activityPreferences: ["snacks"],
+    });
+
+    expect(plan.items).toHaveLength(1);
+    expect(plan.items[0].stallId).toBe("chai-adda");
+  });
 });

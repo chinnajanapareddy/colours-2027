@@ -68,24 +68,43 @@ export interface DayPlanReply {
   };
 }
 
-function extractJsonObject(raw: string): Record<string, unknown> | null {
+function extractJsonValue(raw: string): unknown {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1].trim() : trimmed;
   try {
-    return JSON.parse(candidate) as Record<string, unknown>;
+    return JSON.parse(candidate);
   } catch {
-    const first = candidate.indexOf("{");
-    const last = candidate.lastIndexOf("}");
-    if (first !== -1 && last > first) {
+    const firstObj = candidate.indexOf("{");
+    const lastObj = candidate.lastIndexOf("}");
+    const firstArr = candidate.indexOf("[");
+    const lastArr = candidate.lastIndexOf("]");
+
+    const candidates: string[] = [];
+    if (firstObj !== -1 && lastObj > firstObj && (firstArr === -1 || firstObj < firstArr)) {
+      candidates.push(candidate.slice(firstObj, lastObj + 1));
+    }
+    if (firstArr !== -1 && lastArr > firstArr) {
+      candidates.push(candidate.slice(firstArr, lastArr + 1));
+    }
+    if (firstObj !== -1 && lastObj > firstObj) {
+      candidates.push(candidate.slice(firstObj, lastObj + 1));
+    }
+
+    for (const slice of candidates) {
       try {
-        return JSON.parse(candidate.slice(first, last + 1)) as Record<string, unknown>;
+        return JSON.parse(slice);
       } catch {
-        return null;
+        // try next slice
       }
     }
     return null;
   }
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> | null {
+  const val = extractJsonValue(raw);
+  return val && typeof val === "object" && !Array.isArray(val) ? (val as Record<string, unknown>) : null;
 }
 
 export class AIOrchestrator {
@@ -200,10 +219,43 @@ export class AIOrchestrator {
       preferredProviders: profile.preferredProviders,
     });
 
-    const parsed = extractJsonObject(result.text);
-    const validStalls = new Set(fullCtx.stalls.map((s) => s.id));
+    const parsedValue = extractJsonValue(result.text);
+    const parsedObj =
+      parsedValue && typeof parsedValue === "object" && !Array.isArray(parsedValue)
+        ? (parsedValue as Record<string, unknown>)
+        : null;
+    const rawItems = Array.isArray(parsedValue)
+      ? parsedValue
+      : Array.isArray(parsedObj?.items)
+        ? parsedObj.items
+        : Array.isArray(parsedObj?.itinerary)
+          ? parsedObj.itinerary
+          : Array.isArray(parsedObj?.plan)
+            ? parsedObj.plan
+            : Array.isArray(parsedObj?.schedule)
+              ? parsedObj.schedule
+              : [];
+
+    const stallByKey = new Map<string, string>();
+    for (const s of fullCtx.stalls) {
+      stallByKey.set(s.id.toLowerCase(), s.id);
+      stallByKey.set(s.name.toLowerCase(), s.id);
+      if (s.slotId) stallByKey.set(s.slotId.toLowerCase(), s.id);
+      if (s.slotNumber) {
+        stallByKey.set(s.slotNumber.toLowerCase(), s.id);
+        stallByKey.set(`#${s.slotNumber}`.toLowerCase(), s.id);
+      }
+    }
+    const resolveVerifiedStallId = (rec: Record<string, unknown>): string | undefined => {
+      for (const candidate of [rec.stallId, rec.stall_id, rec.stall, rec.stallName]) {
+        if (typeof candidate !== "string") continue;
+        const found = stallByKey.get(candidate.trim().toLowerCase());
+        if (found) return found;
+      }
+      return undefined;
+    };
+
     const offerMap = new Map(fullCtx.offers.map((o) => [o.id, o]));
-    const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
 
     // Deterministic backend validation: verify stall, dish availability, real price & budget
     let runningCost = 0;
@@ -212,9 +264,10 @@ export class AIOrchestrator {
     for (const item of rawItems) {
       if (!item || typeof item !== "object") continue;
       const rec = item as Record<string, unknown>;
-      if (typeof rec.stallId !== "string" || !validStalls.has(rec.stallId)) continue;
+      const resolvedStallId = resolveVerifiedStallId(rec);
+      if (!resolvedStallId) continue;
 
-      const stallMenu = fullCtx.menuItems.filter((m) => m.stallId === rec.stallId && m.available);
+      const stallMenu = fullCtx.menuItems.filter((m) => m.stallId === resolvedStallId && m.available);
       const matchedDish =
         typeof rec.dishName === "string"
           ? stallMenu.find((m) => m.name.toLowerCase() === rec.dishName!.toString().toLowerCase()) ??
@@ -222,7 +275,7 @@ export class AIOrchestrator {
           : stallMenu[0];
 
       const offer =
-        typeof rec.offerId === "string" && offerMap.get(rec.offerId)?.stallId === rec.stallId
+        typeof rec.offerId === "string" && offerMap.get(rec.offerId)?.stallId === resolvedStallId
           ? offerMap.get(rec.offerId)
           : undefined;
 
@@ -235,7 +288,7 @@ export class AIOrchestrator {
       items.push({
         time: typeof rec.time === "string" ? rec.time : req.arrive,
         activity: typeof rec.activity === "string" ? rec.activity : "Food stop",
-        stallId: rec.stallId,
+        stallId: resolvedStallId,
         dishName: matchedDish?.name ?? (typeof rec.dishName === "string" ? rec.dishName : undefined),
         costPerPerson: verifiedCost,
         durationMin: typeof rec.durationMin === "number" ? rec.durationMin : 30,
@@ -249,7 +302,7 @@ export class AIOrchestrator {
 
     return {
       items,
-      summary: typeof parsed?.summary === "string" ? parsed.summary : undefined,
+      summary: typeof parsedObj?.summary === "string" ? parsedObj.summary : undefined,
       meta: {
         providerId: result.providerId,
         model: result.model,
