@@ -26,16 +26,18 @@ import { toast } from "./ui/toast";
 
 /* ───────── Stall card (Warm Vibrant Street-Food Discovery) ───────── */
 export function StallCard({ stall, className, delay = 0 }: { stall: Stall; className?: string; delay?: number }) {
-  const cat = categoryById(stall.categoryIds[0]);
+  const cat = categoryById(stall.subcategoryId || stall.categoryIds[0]);
   const offerCount = offersForStall(stall.id).length;
   const from = minPrice(stall.id);
   const diets = stallDiets(stall.id);
   const [saved, setSaved] = useState(false);
+  const isPending = stall.allocationStatus === "pending_allocation" || stall.status === "pending";
+  const isGame = stall.mainCategory === "games";
 
   return (
     <article
       style={{ animationDelay: `${delay}ms` }}
-      className={cn("card-fest lift animate-rise group flex flex-col overflow-hidden", className)}
+      className={cn("card-fest lift animate-rise group flex flex-col overflow-hidden", isPending && "opacity-90", className)}
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-[#641919]">
         <Link to={`/stalls/${stall.id}`} aria-label={`Open ${stall.name}`} className="block size-full">
@@ -44,33 +46,45 @@ export function StallCard({ stall, className, delay = 0 }: { stall: Stall; class
             alt={stall.name}
             loading="lazy"
             decoding="async"
-            className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
+            className={cn("size-full object-cover transition-transform duration-700 group-hover:scale-105", isPending && "grayscale-[35%]")}
           />
-          <span className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#241A16]/70 to-transparent" />
+          <span className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#241A16]/75 to-transparent" />
         </Link>
 
         <span className="absolute left-3 top-3 rounded-xl bg-[#241A16]/85 px-2.5 py-1 text-xs font-bold text-[#FFF6DE] backdrop-blur-sm">
-          Stall {stallNumber(stall)}
+          Stall #{stallNumber(stall)}
         </span>
 
-        <button
-          type="button"
-          onClick={() => {
-            setSaved((v) => !v);
-            toast(saved ? `Removed ${stall.name}` : `Saved ${stall.name}`);
-          }}
-          aria-label={`Save ${stall.name}`}
-          className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-[#241A16] shadow-sm transition hover:bg-[#F5B82E]"
-        >
-          <Icon name="heart" size={16} className={saved ? "fill-[#D94332] text-[#D94332]" : ""} />
-        </button>
-
-        {offerCount > 0 && (
-          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#D94332] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
-            <Icon name="tag" size={11} /> {offerCount} offer{offerCount > 1 ? "s" : ""}
-          </span>
+        {!isPending && (
+          <button
+            type="button"
+            onClick={() => {
+              setSaved((v) => !v);
+              toast(saved ? `Removed ${stall.name}` : `Saved ${stall.name}`);
+            }}
+            aria-label={`Save ${stall.name}`}
+            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-[#241A16] shadow-sm transition hover:bg-[#F5B82E]"
+          >
+            <Icon name="heart" size={16} className={saved ? "fill-[#D94332] text-[#D94332]" : ""} />
+          </button>
         )}
-        {stall.popular && (
+
+        {isPending ? (
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#241A16]/85 px-2.5 py-1 text-[0.68rem] font-bold text-[#F5B82E] shadow">
+            Pending Allocation
+          </span>
+        ) : isGame ? (
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#7C3AED] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
+            Game Stall
+          </span>
+        ) : (
+          offerCount > 0 && (
+            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#D94332] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
+              <Icon name="tag" size={11} /> {offerCount} offer{offerCount > 1 ? "s" : ""}
+            </span>
+          )
+        )}
+        {stall.popular && !isPending && (
           <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#F5B82E] px-2.5 py-1 text-[0.68rem] font-bold text-[#241A16] shadow">
             <Icon name="flame" size={11} /> Popular
           </span>
@@ -79,8 +93,8 @@ export function StallCard({ stall, className, delay = 0 }: { stall: Stall; class
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[#F28C28]">
-            {cat?.name ?? "Street Kitchen"}
+          <span className={cn("text-[0.68rem] font-bold uppercase tracking-wider", isGame ? "text-[#7C3AED]" : isPending ? "text-[#78665A]" : "text-[#F28C28]")}>
+            {isPending ? "Auction Pending" : isGame ? cat?.name ?? "Game Arena" : cat?.name ?? "Street Kitchen"}
           </span>
           <span className="flex items-center gap-1.5">
             {diets.map((d) => (
@@ -98,19 +112,23 @@ export function StallCard({ stall, className, delay = 0 }: { stall: Stall; class
 
         <div className="mt-4 flex items-center justify-between border-t border-[#241A16]/10 pt-3">
           <div>
-            {from !== null && (
+            {isPending ? (
+              <span className="text-xs font-semibold text-[#78665A]">Awaiting allocation</span>
+            ) : from !== null ? (
               <p className="text-sm font-bold text-[#241A16]">
-                <span className="text-xs font-medium text-[#78665A]">From </span>
+                <span className="text-xs font-medium text-[#78665A]">{isGame ? "Entry " : "From "}</span>
                 <span className="text-base text-[#9E2424]">{rupee(from)}</span>
               </p>
-            )}
+            ) : isGame ? (
+              <span className="text-xs font-semibold text-[#78665A]">Entry fee on arrival</span>
+            ) : null}
           </div>
           <DataTag />
         </div>
 
         <div className="mt-3.5 grid grid-cols-2 gap-2">
-          <Button to={`/stalls/${stall.id}`} tone="tomato" size="sm">
-            View Menu
+          <Button to={`/stalls/${stall.id}`} tone={isGame ? "ink" : "tomato"} size="sm">
+            {isPending ? "View Slot" : isGame ? "Game Info" : "View Menu"}
           </Button>
           <Button to={`/map?stall=${stall.id}`} tone="cream" size="sm" icon="pin">
             Find on Map

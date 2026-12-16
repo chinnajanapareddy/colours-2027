@@ -8,13 +8,21 @@ const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // Keep JSON base64 payload safely und
 export interface Stall {
   id: string;
   slot_id: string | null;
+  stall_number?: string;
   name: string;
   vendor: string;
   tagline: string;
   description: string;
+  main_category?: "food" | "games" | "unassigned";
+  subcategory_id?: string | null;
   category_ids: string[];
   image: string;
   status: string;
+  allocation_status?: "confirmed" | "pending_allocation" | "suspended";
+  game_name?: string | null;
+  game_rules?: string | null;
+  game_duration?: string | null;
+  game_price?: number | null;
 }
 
 export interface MenuItem {
@@ -22,12 +30,13 @@ export interface MenuItem {
   stall_id: string;
   name: string;
   price: number;
-  diet: "veg" | "nonveg";
+  diet: "veg" | "nonveg" | "egg";
   section: string;
   description: string;
   image?: string | null;
   available: boolean;
   popular: boolean;
+  featured?: boolean;
 }
 
 export interface Offer {
@@ -112,7 +121,7 @@ export const managerApi = {
     body: {
       name: string;
       price: number;
-      diet: "veg" | "nonveg";
+      diet: "veg" | "nonveg" | "egg";
       section: string;
       description: string;
       image?: string | null;

@@ -13,12 +13,14 @@ managersRouter.use("/api/manager", requireRole("manager", "admin"));
 const MenuItemSchema = z.object({
   name: z.string().min(1).max(120),
   price: z.number().nonnegative(),
-  diet: z.enum(["veg", "nonveg"]),
+  diet: z.enum(["veg", "nonveg", "egg"]),
   section: z.string().min(1).max(60).default("Mains"),
+  categoryId: z.string().nullable().optional(),
   description: z.string().max(400).default(""),
   image: z.string().max(1000).nullable().optional(),
   available: z.boolean().default(true),
   popular: z.boolean().default(false),
+  featured: z.boolean().default(false),
 });
 
 const OfferSchema = z.object({
@@ -108,6 +110,10 @@ managersRouter.patch("/api/manager/stalls/:stallId", async (req, res, next) => {
         image: z.string().optional(),
         logoUrl: z.string().url().nullable().optional(),
         bannerUrl: z.string().url().nullable().optional(),
+        gameName: z.string().max(120).nullable().optional(),
+        gameRules: z.string().max(1000).nullable().optional(),
+        gameDuration: z.string().max(80).nullable().optional(),
+        gamePrice: z.number().nonnegative().nullable().optional(),
       })
       .parse(req.body);
 
@@ -118,6 +124,10 @@ managersRouter.patch("/api/manager/stalls/:stallId", async (req, res, next) => {
     if (body.image !== undefined) update.image = body.image;
     if (body.logoUrl !== undefined) update.logo_url = body.logoUrl;
     if (body.bannerUrl !== undefined) update.banner_url = body.bannerUrl;
+    if (body.gameName !== undefined) update.game_name = body.gameName;
+    if (body.gameRules !== undefined) update.game_rules = body.gameRules;
+    if (body.gameDuration !== undefined) update.game_duration = body.gameDuration;
+    if (body.gamePrice !== undefined) update.game_price = body.gamePrice;
 
     const sb = getSupabaseForUser(req.user!.accessToken);
     const { data, error } = await sb.from("stalls").update(update).eq("id", stallId).select("*").single();
@@ -150,10 +160,12 @@ managersRouter.post("/api/manager/stalls/:stallId/menu", async (req, res, next) 
         price: body.price,
         diet: body.diet,
         section: body.section,
+        category_id: body.categoryId ?? null,
         description: body.description,
         image: body.image ?? null,
         available: body.available,
         popular: body.popular,
+        featured: body.featured,
       })
       .select("*")
       .single();
@@ -183,7 +195,19 @@ managersRouter.patch("/api/manager/menu/:id", async (req, res, next) => {
 
     await assertAssignedStall(req.user!.id, req.user!.accessToken, req.user!.role === "admin", existing.stall_id);
 
-    const { data, error } = await sb.from("menu_items").update(body).eq("id", req.params.id).select("*").single();
+    const updatePatch: Record<string, unknown> = {};
+    if (body.name !== undefined) updatePatch.name = body.name;
+    if (body.price !== undefined) updatePatch.price = body.price;
+    if (body.diet !== undefined) updatePatch.diet = body.diet;
+    if (body.section !== undefined) updatePatch.section = body.section;
+    if (body.categoryId !== undefined) updatePatch.category_id = body.categoryId;
+    if (body.description !== undefined) updatePatch.description = body.description;
+    if (body.image !== undefined) updatePatch.image = body.image;
+    if (body.available !== undefined) updatePatch.available = body.available;
+    if (body.popular !== undefined) updatePatch.popular = body.popular;
+    if (body.featured !== undefined) updatePatch.featured = body.featured;
+
+    const { data, error } = await sb.from("menu_items").update(updatePatch).eq("id", req.params.id).select("*").single();
     if (error) throw new HttpError(400, error.message);
 
     invalidateFestivalCache();

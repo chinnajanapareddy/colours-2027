@@ -9,6 +9,9 @@ import Categories from "@/pages/Categories";
 import Contact from "@/pages/Contact";
 import { AdminDashboard, VendorDashboard } from "@/pages/Dashboards";
 import Explore from "@/pages/Explore";
+import FoodStalls from "@/pages/FoodStalls";
+import GameStalls from "@/pages/GameStalls";
+import { CreoPage, CulturalsPage, SportsPage } from "@/pages/EventsSection";
 import Home from "@/pages/Home";
 import MapPage from "@/pages/MapPage";
 import Offers from "@/pages/Offers";
@@ -36,6 +39,16 @@ function Routes() {
       return <Welcome />;
     case "/stalls":
       return <Explore />;
+    case "/food":
+      return <FoodStalls />;
+    case "/games":
+      return <GameStalls />;
+    case "/sports":
+      return <SportsPage />;
+    case "/culturals":
+      return <CulturalsPage />;
+    case "/creo":
+      return <CreoPage />;
     case "/map":
       return <MapPage />;
     case "/offers":

@@ -316,25 +316,60 @@ function StallProfileCard({
 }: {
   stall: Stall;
   busy: boolean;
-  onSave: (patch: { name: string; tagline: string; description: string }) => Promise<void>;
+  onSave: (patch: {
+    name: string;
+    tagline: string;
+    description: string;
+    gameName?: string | null;
+    gamePrice?: number | null;
+    gameDuration?: string | null;
+    gameRules?: string | null;
+  }) => Promise<void>;
 }) {
   const [name, setName] = useState(stall.name);
   const [tagline, setTagline] = useState(stall.tagline);
   const [description, setDescription] = useState(stall.description);
+  const [gameName, setGameName] = useState(stall.game_name ?? "");
+  const [gamePrice, setGamePrice] = useState(stall.game_price != null ? String(stall.game_price) : "");
+  const [gameDuration, setGameDuration] = useState(stall.game_duration ?? "");
+  const [gameRules, setGameRules] = useState(stall.game_rules ?? "");
 
   useEffect(() => {
     setName(stall.name);
     setTagline(stall.tagline);
     setDescription(stall.description);
+    setGameName(stall.game_name ?? "");
+    setGamePrice(stall.game_price != null ? String(stall.game_price) : "");
+    setGameDuration(stall.game_duration ?? "");
+    setGameRules(stall.game_rules ?? "");
   }, [stall]);
 
   return (
     <section className="rounded-3xl border-2 border-stone-900 bg-white p-5">
-      <h2 className="text-lg font-black">Stall Profile</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-black">Stall Profile</h2>
+        {stall.main_category === "games" && (
+          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-900">
+            Game Stall
+          </span>
+        )}
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void onSave({ name, tagline, description });
+          void onSave({
+            name,
+            tagline,
+            description,
+            ...(stall.main_category === "games"
+              ? {
+                  gameName: gameName.trim() || null,
+                  gamePrice: gamePrice.trim() ? Number(gamePrice) : null,
+                  gameDuration: gameDuration.trim() || null,
+                  gameRules: gameRules.trim() || null,
+                }
+              : {}),
+          });
         }}
         className="mt-4 space-y-3"
       >
@@ -357,6 +392,40 @@ function StallProfileCard({
           placeholder="Description"
           className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm font-semibold"
         />
+        {stall.main_category === "games" && (
+          <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-3">
+            <div className="text-xs font-extrabold text-amber-950">Game Details</div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input
+                value={gameName}
+                onChange={(e) => setGameName(e.target.value)}
+                placeholder="Game Name"
+                className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold"
+              />
+              <input
+                type="number"
+                min={0}
+                value={gamePrice}
+                onChange={(e) => setGamePrice(e.target.value)}
+                placeholder="Entry ₹"
+                className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold"
+              />
+              <input
+                value={gameDuration}
+                onChange={(e) => setGameDuration(e.target.value)}
+                placeholder="Duration"
+                className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={gameRules}
+              onChange={(e) => setGameRules(e.target.value)}
+              placeholder="Game rules"
+              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold"
+            />
+          </div>
+        )}
         <button
           type="submit"
           disabled={busy}
@@ -383,7 +452,7 @@ function MenuCard({
   onAdd: (item: {
     name: string;
     price: number;
-    diet: "veg" | "nonveg";
+    diet: "veg" | "nonveg" | "egg";
     section: string;
     description: string;
     image?: string | null;
@@ -397,7 +466,7 @@ function MenuCard({
 }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("100");
-  const [diet, setDiet] = useState<"veg" | "nonveg">("veg");
+  const [diet, setDiet] = useState<"veg" | "nonveg" | "egg">("veg");
   const [section, setSection] = useState("Mains");
   const [image, setImage] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -455,11 +524,12 @@ function MenuCard({
           />
           <select
             value={diet}
-            onChange={(e) => setDiet(e.target.value as "veg" | "nonveg")}
+            onChange={(e) => setDiet(e.target.value as "veg" | "nonveg" | "egg")}
             className="rounded-xl border border-stone-300 px-3 py-2 text-sm font-semibold"
           >
             <option value="veg">Veg</option>
             <option value="nonveg">Non-veg</option>
+            <option value="egg">Egg</option>
           </select>
           <input
             value={section}

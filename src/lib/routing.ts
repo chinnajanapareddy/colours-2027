@@ -1,62 +1,113 @@
-import { groundMap, type Slot } from "@/data";
+import { slots, type Slot } from "@/data";
+import { buildAerialSlotMap, MAIN_ENTRANCE } from "./aerialLayout";
 
 export interface Pt {
   x: number;
   y: number;
 }
-export interface RouteResult {
-  points: Pt[];
-  steps: string[];
-  /** Path length in map units (the ground map has no verified real-world scale). */
-  length: number;
-}
+
+const SIDE_LABEL: Record<string, string> = {
+  top: "Top Boundary Row",
+  right: "East (Right) Boundary Row",
+  bottom: "Bottom Boundary Row",
+  left: "West (Left) Boundary Row",
+  pending: "Perimeter Row",
+};
 
 const LANDMARK: Record<string, string> = {
-  gate: "Main Entrance",
-  "gate-in": "just inside the gate",
-  nw: "the north-west corner",
-  "n-mid": "the north walkway",
-  ne: "the north-east corner",
-  "e-mid": "the east walkway",
-  se: "the south-east corner",
-  "s-mid": "the south walkway",
-  sw: "the south-west corner",
-  centre: "the centre of the ground",
+  gate: "Main Entrance (Front / Bottom Gate)",
+  "gate-in": "Entrance Promenade",
+  "s-left": "Bottom-West Walkway",
+  "s-right": "Bottom-East Walkway",
+  sw: "South-West Corner (First Aid & Water)",
+  se: "South-East Corner",
+  "w-mid": "West Perimeter Aisle",
+  nw: "North-West Corner",
+  "n-mid": "Top Perimeter Promenade",
+  ne: "North-East Corner (Washrooms)",
+  "e-mid": "East Perimeter Aisle",
 };
-const SIDE_LABEL = { top: "north", right: "east", bottom: "south", left: "west" } as const;
 
-/** The point on a stall's frontage that faces the open walkway. */
-export function slotDoor(s: Slot): Pt {
-  switch (s.side) {
-    case "top":
-      return { x: s.x + s.width / 2, y: s.y + s.height };
-    case "bottom":
-      return { x: s.x + s.width / 2, y: s.y };
-    case "left":
-      return { x: s.x + s.width, y: s.y + s.height / 2 };
-    default:
-      return { x: s.x, y: s.y + s.height / 2 };
-  }
-}
-export const slotCentre = (s: Slot): Pt => ({ x: s.x + s.width / 2, y: s.y + s.height / 2 });
+// Perimeter aisle nodes matching the 1600x900 aerial photograph walkways (central ground kept open)
+const WALKWAY_NODES: { id: string; x: number; y: number }[] = [
+  { id: "gate", x: MAIN_ENTRANCE.x, y: MAIN_ENTRANCE.y },
+  { id: "gate-in", x: 800, y: 662 },
+  { id: "s-left", x: 480, y: 662 },
+  { id: "s-right", x: 1120, y: 662 },
+  { id: "sw", x: 215, y: 662 },
+  { id: "se", x: 1385, y: 662 },
+  { id: "w-mid", x: 255, y: 445 },
+  { id: "nw", x: 295, y: 232 },
+  { id: "n-mid", x: 800, y: 232 },
+  { id: "ne", x: 1305, y: 232 },
+  { id: "e-mid", x: 1345, y: 445 },
+];
+
+const WALKWAY_EDGES: [string, string][] = [
+  ["gate", "gate-in"],
+  ["gate-in", "s-left"],
+  ["gate-in", "s-right"],
+  ["s-left", "sw"],
+  ["s-right", "se"],
+  ["sw", "w-mid"],
+  ["w-mid", "nw"],
+  ["nw", "n-mid"],
+  ["n-mid", "ne"],
+  ["ne", "e-mid"],
+  ["e-mid", "se"],
+];
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function closestOnSegment(p: Pt, a: Pt, b: Pt): Pt {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const l2 = dx * dx + dy * dy || 1;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
-  return { x: a.x + t * dx, y: a.y + t * dy };
+  const vx = b.x - a.x;
+  const vy = b.y - a.y;
+  const len2 = vx * vx + vy * vy;
+  if (!len2) return a;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / len2));
+  return { x: a.x + t * vx, y: a.y + t * vy };
 }
 
-/** Shortest walk from the Main Entrance to a stall, over the ground map's own walkway graph. */
-export function routeToSlot(slot: Slot): RouteResult {
-  const nodes = new Map<string, Pt>(groundMap.nodes.map((n) => [n.id, { x: n.x, y: n.y }]));
-  let edges: [string, string][] = groundMap.edges.map((e) => [...e] as [string, string]);
-  const door = slotDoor(slot);
+export function slotCentre(s: Slot): Pt {
+  const map = buildAerialSlotMap(slots);
+  const rect = map.get(s.id);
+  if (rect) return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+  return { x: s.x + s.width / 2, y: s.y + s.height / 2 };
+}
 
-  // find nearest walkway point and split that edge
+export function slotDoor(s: Slot): Pt {
+  const map = buildAerialSlotMap(slots);
+  const rect = map.get(s.id);
+  const box = rect ?? { x: s.x, y: s.y, w: s.width, h: s.height, side: s.side as "top" | "right" | "bottom" | "left" };
+  const pad = 10;
+  switch (box.side) {
+    case "top":
+      return { x: box.x + box.w / 2, y: box.y + box.h + pad };
+    case "bottom":
+      return { x: box.x + box.w / 2, y: box.y - pad };
+    case "left":
+      return { x: box.x + box.w + pad, y: box.y + box.h / 2 };
+    case "right":
+      return { x: box.x - pad, y: box.y + box.h / 2 };
+    default:
+      return { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+  }
+}
+
+export interface RouteResult {
+  points: Pt[];
+  steps: string[];
+  length: number;
+}
+
+export function routeToSlot(slot: Slot): RouteResult {
+  const map = buildAerialSlotMap(slots);
+  const rect = map.get(slot.id);
+  const effectiveSide = rect?.side ?? slot.side;
+  const door = slotDoor(slot);
+  const nodes = new Map<string, Pt>(WALKWAY_NODES.map((n) => [n.id, { x: n.x, y: n.y }]));
+  let edges: [string, string][] = [...WALKWAY_EDGES];
+
   let best = { d: Infinity, idx: 0, pt: door };
   edges.forEach(([a, b], idx) => {
     const c = closestOnSegment(door, nodes.get(a)!, nodes.get(b)!);
@@ -76,7 +127,6 @@ export function routeToSlot(slot: Slot): RouteResult {
     adj.set(b, [...(adj.get(b) ?? []), { to: a, w }]);
   });
 
-  // Dijkstra
   const d = new Map<string, number>([["gate", 0]]);
   const prev = new Map<string, string>();
   const todo = new Set<string>(nodes.keys());
@@ -100,12 +150,13 @@ export function routeToSlot(slot: Slot): RouteResult {
   for (let cur: string | undefined = "__door"; cur; cur = prev.get(cur)) ids.unshift(cur);
   const points = ids.map((id) => nodes.get(id)!);
   const landmarks = ids.filter((id) => LANDMARK[id] && id !== "gate" && id !== "gate-in");
+  const numLabel = slot.stallNumber ?? slot.number;
   const steps = [
-    `Start at the ${LANDMARK.gate}`,
-    ...landmarks.map((id) => `Head to ${LANDMARK[id]}`),
-    `Stall ${slot.number} is on the ${SIDE_LABEL[slot.side]} row`,
+    `Start at ${LANDMARK.gate}`,
+    ...landmarks.map((id) => `Walk via ${LANDMARK[id]}`),
+    `Arrive at Stall #${numLabel} on the ${SIDE_LABEL[effectiveSide] ?? "Perimeter Row"}`,
   ];
   return { points, steps, length: d.get("__door") ?? 0 };
 }
 
-export const pointsToPath = (pts: Pt[]) => pts.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ");
+export const pointsToPath = (pts: Pt[]) => pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");

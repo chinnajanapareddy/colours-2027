@@ -1,12 +1,13 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { CATEGORY_COLOURS, groundMap, slots, stallById, type Slot } from "@/data";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { slots, stallById, type Slot } from "@/data";
+import { AERIAL_FACILITIES, buildAerialSlotMap, MAIN_ENTRANCE, MAP_HEIGHT, MAP_WIDTH } from "@/lib/aerialLayout";
 import { pointsToPath, slotCentre, type Pt } from "@/lib/routing";
 import { Icon } from "../ui/Icon";
 
-const W = groundMap.width;
-const H = groundMap.height;
-const MIN_Z = 1;
-const MAX_Z = 4.5;
+const W = MAP_WIDTH;
+const H = MAP_HEIGHT;
+const MIN_Z = 0.9;
+const MAX_Z = 5.0;
 
 interface View {
   cx: number;
@@ -26,6 +27,8 @@ interface Props {
   matchIds: Set<string> | null;
   route: Pt[] | null;
   onSelectStall: (id: string | null) => void;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   className?: string;
 }
 
@@ -42,10 +45,11 @@ const clampView = (v: View): View => {
 };
 
 export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
-  { selectedStallId, matchIds, route, onSelectStall, className },
+  { selectedStallId, matchIds, route, onSelectStall, fullscreen, onToggleFullscreen, className },
   ref,
 ) {
   const [view, setView] = useState<View>(FULL);
+  const [showLegend, setShowLegend] = useState(true);
   const viewRef = useRef(view);
   viewRef.current = view;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -54,6 +58,8 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
   const moved = useRef(false);
   const raf = useRef(0);
 
+  const aerialMap = useMemo(() => buildAerialSlotMap(slots), []);
+
   const apply = useCallback((v: View) => setView(clampView(v)), []);
 
   const animateTo = useCallback((target: View) => {
@@ -61,7 +67,7 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
     const from = viewRef.current;
     const to = clampView(target);
     const t0 = performance.now();
-    const dur = 420;
+    const dur = 400;
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / dur);
       const e = 1 - Math.pow(1 - t, 3);
@@ -80,14 +86,19 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
   useImperativeHandle(
     ref,
     () => ({
-      focusSlot: (slot, zoom = 2.2) => {
-        const c = slotCentre(slot);
-        animateTo({ cx: c.x, cy: c.y, z: zoom });
+      focusSlot: (slot, zoom = 2.4) => {
+        const rect = aerialMap.get(slot.id);
+        if (rect) {
+          animateTo({ cx: rect.x + rect.w / 2, cy: rect.y + rect.h / 2, z: zoom });
+        } else {
+          const c = slotCentre(slot);
+          animateTo({ cx: c.x, cy: c.y, z: zoom });
+        }
       },
       reset: () => animateTo(FULL),
-      focusEntrance: () => animateTo({ cx: groundMap.entrance.x + 140, cy: groundMap.entrance.y, z: 2.4 }),
+      focusEntrance: () => animateTo({ cx: MAIN_ENTRANCE.x, cy: MAIN_ENTRANCE.y - 45, z: 2.2 }),
     }),
-    [animateTo],
+    [aerialMap, animateTo],
   );
 
   const unitsPerPx = () => {
@@ -120,6 +131,7 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
       gesture.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), z: viewRef.current.z };
     }
   };
+
   const onPointerMove = (e: React.PointerEvent) => {
     const prev = pointers.current.get(e.pointerId);
     if (!prev) return;
@@ -143,6 +155,7 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
       }
     }
   };
+
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) gesture.current = null;
@@ -153,132 +166,167 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
   const vbW = W / view.z;
   const vbH = H / view.z;
   const viewBox = `${view.cx - vbW / 2} ${view.cy - vbH / 2} ${vbW} ${vbH}`;
-  const { boundary, entrance, openArea } = groundMap;
-  const selectedSlot = selectedStallId ? slots.find((s) => s.stallId === selectedStallId) : undefined;
 
-  const fillFor = (s: Slot) => {
-    if (s.availability === "occupied" && s.stallId) {
-      const st = stallById(s.stallId);
-      return CATEGORY_COLOURS[st?.categoryIds[0] ?? ""]?.hex ?? "#F28C28";
-    }
-    return null;
-  };
+  const selectedSlot = selectedStallId ? slots.find((s) => s.stallId === selectedStallId) : undefined;
+  const selectedRect = selectedSlot ? aerialMap.get(selectedSlot.id) ?? null : null;
 
   return (
     <div className={className}>
       <div
         ref={boxRef}
-        className="relative size-full touch-none select-none overflow-hidden rounded-[inherit] bg-[#FFF6DE]"
+        className="relative size-full touch-none select-none overflow-hidden rounded-[inherit] bg-[#2B1D16]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onDoubleClick={() => zoomBy(1.6)}
+        onDoubleClick={() => zoomBy(1.5)}
       >
         <svg
           viewBox={viewBox}
           className="size-full cursor-grab active:cursor-grabbing"
           role="group"
-          aria-label="Interactive warm-cream festival ground map. Drag to pan, pinch or use zoom controls."
+          aria-label="Realistic aerial top-view 152-stall COLOURS 2027 ground map. Drag to pan, pinch or use zoom controls."
         >
           <defs>
-            <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="8" height="8" fill="#F2E7CA" />
-              <line x1="0" y1="0" x2="0" y2="8" stroke="#78665A" strokeOpacity=".35" strokeWidth="2" />
-            </pattern>
-            <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1.4" fill="#78665A" fillOpacity=".18" />
-            </pattern>
+            <filter id="markerShadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" floodColor="#1A0F0A" floodOpacity="0.45" />
+            </filter>
+            <radialGradient id="edgeVignette" cx="50%" cy="50%" r="72%">
+              <stop offset="68%" stopColor="#000000" stopOpacity="0" />
+              <stop offset="100%" stopColor="#140A06" stopOpacity="0.45" />
+            </radialGradient>
           </defs>
 
-          {/* Warm cream map background */}
-          <rect x="0" y="0" width={W} height={H} fill="#FFF6DE" />
-          <rect
-            x={boundary.x}
-            y={boundary.y}
-            width={boundary.width}
-            height={boundary.height}
-            rx="28"
-            fill="url(#dots)"
-            stroke="#9E2424"
-            strokeOpacity=".35"
+          {/* Actual Aditya University aerial festival ground photograph */}
+          <image
+            href="/media/festival-ground-aerial.jpg"
+            x="0"
+            y="0"
+            width={W}
+            height={H}
+            preserveAspectRatio="xMidYMid slice"
+          />
+
+          {/* Subtle outer framing tint keeping central reddish-brown ground bright & open */}
+          <rect x="0" y="0" width={W} height={H} fill="url(#edgeVignette)" pointerEvents="none" />
+
+          {/* Clean perimeter pathway guide inside the boundary ring (center remains 100% open) */}
+          <polygon
+            points="272,226 1328,226 1390,664 210,664"
+            fill="none"
+            stroke="#FFF6DE"
+            strokeOpacity="0.42"
             strokeWidth="2.5"
+            strokeDasharray="6 8"
+            pointerEvents="none"
           />
 
-          {/* Central courtyard */}
-          <rect
-            x={openArea.x}
-            y={openArea.y}
-            width={openArea.width}
-            height={openArea.height}
-            rx="24"
-            fill="#F5B82E"
-            fillOpacity=".18"
-            stroke="#F28C28"
-            strokeOpacity=".45"
-            strokeWidth="2"
-            strokeDasharray="8 8"
-          />
-          <text
-            x={openArea.x + openArea.width / 2}
-            y={openArea.y + openArea.height / 2 + 12}
-            textAnchor="middle"
-            fontSize="36"
-            fontWeight="700"
-            fill="#9E2424"
-            fillOpacity=".18"
-            style={{ fontFamily: "var(--font-display)", letterSpacing: "0.14em" }}
+          {/* Main Entrance Archway Indicator (Front / Bottom Center) */}
+          <g
+            onClick={() => animateTo({ cx: MAIN_ENTRANCE.x, cy: MAIN_ENTRANCE.y - 40, z: 2.2 })}
+            style={{ cursor: "pointer" }}
           >
-            COLOURS FOOD LAWN
-          </text>
+            <rect
+              x={MAIN_ENTRANCE.x - 16}
+              y={672}
+              width="32"
+              height="42"
+              rx="8"
+              fill="#F5B82E"
+              stroke="#641919"
+              strokeWidth="2.5"
+            />
+            <path
+              d={`M${MAIN_ENTRANCE.x} ${704} V${684} M${MAIN_ENTRANCE.x - 7} ${691} L${MAIN_ENTRANCE.x} ${682} L${MAIN_ENTRANCE.x + 7} ${691}`}
+              fill="none"
+              stroke="#641919"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <rect
+              x={MAIN_ENTRANCE.x - 86}
+              y={724}
+              width="172"
+              height="34"
+              rx="17"
+              fill="#641919"
+              stroke="#FFFFFF"
+              strokeWidth="2"
+              filter="url(#markerShadow)"
+            />
+            <text
+              x={MAIN_ENTRANCE.x}
+              y={746}
+              textAnchor="middle"
+              fontSize="13"
+              fontWeight="800"
+              fill="#FFFFFF"
+              style={{ letterSpacing: "0.06em" }}
+            >
+              MAIN ENTRANCE
+            </text>
+          </g>
 
-          {/* Walkways */}
-          {groundMap.edges.map(([a, b]) => {
-            const A = groundMap.nodes.find((n) => n.id === a)!;
-            const B = groundMap.nodes.find((n) => n.id === b)!;
+          {/* Verified Perimeter Facility Markers */}
+          {AERIAL_FACILITIES.filter((f) => f.kind !== "entrance").map((f) => {
+            const bg =
+              f.kind === "washroom"
+                ? "#4F46E5"
+                : f.kind === "first_aid"
+                  ? "#DC2626"
+                  : f.kind === "water"
+                    ? "#0284C7"
+                    : "#7C3AED";
+            const badge =
+              f.kind === "washroom" ? "WC" : f.kind === "first_aid" ? "+" : f.kind === "water" ? "H₂O" : "i";
             return (
-              <line
-                key={a + b}
-                x1={A.x}
-                y1={A.y}
-                x2={B.x}
-                y2={B.y}
-                stroke="#78665A"
-                strokeOpacity=".3"
-                strokeWidth="3"
-                strokeDasharray="3 9"
-                strokeLinecap="round"
-              />
+              <g key={f.id} transform={`translate(${f.x}, ${f.y})`} filter="url(#markerShadow)">
+                <title>{`${f.label}: ${f.description}`}</title>
+                <rect x="-44" y="-14" width="88" height="28" rx="14" fill="#FFFFFF" fillOpacity="0.96" />
+                <circle cx="-28" cy="0" r="10" fill={bg} />
+                <text x="-28" y="4" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#FFFFFF">
+                  {badge}
+                </text>
+                <text x="-13" y="3.5" fontSize="9.5" fontWeight="800" fill="#241A16">
+                  {f.label}
+                </text>
+              </g>
             );
           })}
 
-          {/* Entrance gate */}
-          <rect x={entrance.x - 6} y={entrance.gateY1} width="12" height={entrance.gateY2 - entrance.gateY1} fill="#FFF6DE" />
-          <g>
-            <rect x={entrance.x + 8} y={entrance.y - 22} width="122" height="44" rx="22" fill="#641919" />
-            <circle cx={entrance.x + 30} cy={entrance.y} r="10" fill="#F5B82E" />
-            <path d={`M${entrance.x + 25} ${entrance.y + 4}V${entrance.y - 4}h10v8`} fill="none" stroke="#241A16" strokeWidth="1.8" strokeLinecap="round" />
-            <text x={entrance.x + 49} y={entrance.y - 2} fontSize="11" fontWeight="700" fill="#FFFFFF">MAIN</text>
-            <text x={entrance.x + 49} y={entrance.y + 11} fontSize="11" fontWeight="700" fill="#F5B82E">ENTRANCE</text>
-          </g>
-
-          {/* Stall markers (orange indicators, tomato-red selected) */}
+          {/* All 152 Perimeter Stall Markers */}
           {slots.map((s) => {
-            const fill = fillFor(s);
+            const rect = aerialMap.get(s.id);
+            if (!rect) return null;
             const st = s.stallId ? stallById(s.stallId) : undefined;
             const isSel = !!s.stallId && s.stallId === selectedStallId;
             const dim = matchIds !== null && (!s.stallId || !matchIds.has(s.stallId));
-            const interactive = !!st;
-            const markerFill = isSel ? "#D94332" : s.availability === "reserved" ? "url(#hatch)" : fill ?? "#FFFFFF";
-            const darkText = !isSel && (markerFill === "#F5B82E" || markerFill === "#FFFFFF");
+            const isConfirmed = st && st.allocationStatus === "confirmed" && st.status === "active";
+            const isGame = st?.mainCategory === "games" || s.zone === "game_zone";
+
+            // Required Colour System:
+            // Selected -> Hot Pink (#EC4899)
+            // Confirmed Food -> Vibrant Orange (#F97316)
+            // Confirmed Game -> Electric Blue (#0284C7)
+            // Pending Allocation -> Neutral Grey (#94A3B8)
+            const fill = isSel
+              ? "#EC4899"
+              : !isConfirmed
+                ? "#94A3B8"
+                : isGame
+                  ? "#0284C7"
+                  : "#F97316";
+
+            const numText = s.stallNumber ?? s.number;
 
             return (
               <g
                 key={s.id}
-                role={interactive ? "button" : undefined}
-                tabIndex={interactive ? 0 : -1}
-                aria-label={st ? `Stall ${s.number}, ${st.name}${isSel ? ", selected" : ""}` : undefined}
-                aria-pressed={interactive ? isSel : undefined}
+                role="button"
+                tabIndex={0}
+                aria-label={`Stall #${numText}${st ? `, ${st.name}` : ""}${isConfirmed ? "" : ", Pending Allocation"}${isSel ? ", selected" : ""}`}
+                aria-pressed={isSel}
                 onClick={() => {
                   if (moved.current) return;
                   if (st) onSelectStall(isSel ? null : st.id);
@@ -289,96 +337,190 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
                     onSelectStall(isSel ? null : st.id);
                   }
                 }}
-                style={{ cursor: interactive ? "pointer" : "default", opacity: dim ? 0.28 : 1, transition: "opacity .25s" }}
+                filter={isSel || isConfirmed ? "url(#markerShadow)" : undefined}
+                style={{ cursor: "pointer", opacity: dim ? 0.22 : 1, transition: "opacity .2s" }}
               >
-                {isSel && <rect x={s.x - 5} y={s.y - 5} width={s.width + 10} height={s.height + 10} rx="14" fill="none" stroke="#D94332" strokeWidth="3.5" />}
+                <title>
+                  {`Stall #${numText}${st ? ` · ${st.name} (${isConfirmed ? (st.mainCategory ?? "food").toUpperCase() : "Pending Allocation"})` : ""}`}
+                </title>
+                {isSel && (
+                  <rect
+                    x={rect.x - 3}
+                    y={rect.y - 3}
+                    width={rect.w + 6}
+                    height={rect.h + 6}
+                    rx="7"
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="2.5"
+                  />
+                )}
                 <rect
-                  x={s.x}
-                  y={s.y}
-                  width={s.width}
-                  height={s.height}
-                  rx="10"
-                  fill={markerFill}
-                  stroke={isSel ? "#FFFFFF" : "#241A16"}
-                  strokeOpacity={isSel ? 1 : 0.25}
-                  strokeWidth={isSel ? 2.5 : 1.5}
-                  strokeDasharray={s.availability === "available" ? "5 4" : undefined}
+                  x={rect.x}
+                  y={rect.y}
+                  width={rect.w}
+                  height={rect.h}
+                  rx="4.5"
+                  fill={fill}
+                  fillOpacity={isConfirmed || isSel ? 0.96 : 0.88}
+                  stroke="#FFFFFF"
+                  strokeOpacity={isSel ? 1 : isConfirmed ? 0.92 : 0.65}
+                  strokeWidth={isSel ? 2 : 1.1}
+                  strokeDasharray={!isConfirmed && !isSel ? "2.5 2" : undefined}
                 />
                 <text
-                  x={s.x + s.width / 2}
-                  y={s.y + s.height / 2 + 6}
+                  x={rect.x + rect.w / 2}
+                  y={rect.y + rect.h / 2 + 3.8}
                   textAnchor="middle"
-                  fontSize="18"
+                  fontSize={numText.length >= 3 ? "9.5" : "10.5"}
                   fontWeight="800"
-                  fill={darkText ? "#241A16" : "#FFFFFF"}
-                  fillOpacity={s.availability === "available" ? 0.45 : 1}
+                  fill="#FFFFFF"
                   style={{ fontFamily: "var(--font-sans)", pointerEvents: "none" }}
                 >
-                  {s.number}
+                  {numText}
                 </text>
-                {interactive && <rect x={s.x - 4} y={s.y - 4} width={s.width + 8} height={s.height + 8} fill="transparent" />}
               </g>
             );
           })}
 
-          {/* Tomato-red route */}
+          {/* Verified Perimeter Walking Route */}
           {route && route.length > 1 && (
             <g style={{ pointerEvents: "none" }}>
-              <path d={pointsToPath(route)} fill="none" stroke="#FFFFFF" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
-              <path d={pointsToPath(route)} fill="none" stroke="#D94332" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="12 10">
-                <animate attributeName="stroke-dashoffset" from="22" to="0" dur="0.9s" repeatCount="indefinite" />
+              <path
+                d={pointsToPath(route)}
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeOpacity="0.92"
+              />
+              <path
+                d={pointsToPath(route)}
+                fill="none"
+                stroke="#EC4899"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray="10 8"
+              >
+                <animate attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite" />
               </path>
-              <circle cx={route[0].x} cy={route[0].y} r="8" fill="#641919" stroke="#F5B82E" strokeWidth="3" />
+              <circle cx={route[0].x} cy={route[0].y} r="7" fill="#641919" stroke="#F5B82E" strokeWidth="2.5" />
             </g>
           )}
 
-          {/* Selected pulse */}
-          {selectedSlot && (
+          {/* Selected Stall Beacon + Floating Pill */}
+          {selectedRect && selectedSlot && (
             <g style={{ pointerEvents: "none" }}>
-              <g transform={`translate(${selectedSlot.x + selectedSlot.width / 2} ${selectedSlot.y + selectedSlot.height / 2})`}>
-                <circle r="16" fill="#D94332" fillOpacity=".45">
-                  <animate attributeName="r" values="14;44;14" dur="2.2s" repeatCount="indefinite" />
-                  <animate attributeName="fill-opacity" values=".55;0;.55" dur="2.2s" repeatCount="indefinite" />
+              <g transform={`translate(${selectedRect.x + selectedRect.w / 2} ${selectedRect.y + selectedRect.h / 2})`}>
+                <circle r="14" fill="#EC4899" fillOpacity=".48">
+                  <animate attributeName="r" values="12;34;12" dur="2s" repeatCount="indefinite" />
+                  <animate attributeName="fill-opacity" values=".6;0;.6" dur="2s" repeatCount="indefinite" />
                 </circle>
               </g>
-              <SelectedLabel slot={selectedSlot} />
+              <SelectedLabel slot={selectedSlot} rect={selectedRect} />
             </g>
           )}
         </svg>
 
-        {/* Professional navigation controls */}
-        <div className="absolute right-3 top-3 flex flex-col gap-2">
-          <MapBtn label="Zoom in" onClick={() => zoomBy(1.5)} icon="plus" />
-          <MapBtn label="Zoom out" onClick={() => zoomBy(1 / 1.5)} icon="minus" />
-          <MapBtn label="Fit whole ground" onClick={() => animateTo(FULL)} icon="expand" />
-          <MapBtn label="Go to Main Entrance" onClick={() => animateTo({ cx: groundMap.entrance.x + 140, cy: groundMap.entrance.y, z: 2.4 })} icon="door" />
+        {/* Top-left Compass + Zoom Controls */}
+        <div className="absolute left-3 top-3 flex flex-col items-center gap-2">
+          <div className="grid size-10 place-items-center rounded-full border border-white/25 bg-[#241A16]/85 text-[9px] font-black text-white shadow-lg backdrop-blur">
+            <div className="leading-none text-center">
+              <div className="text-[#F5B82E]">N</div>
+              <div className="mt-0.5 text-[7px] text-white/75">W·E</div>
+            </div>
+          </div>
+          <MapBtn label="Zoom in" onClick={() => zoomBy(1.45)} icon="plus" />
+          <MapBtn label="Zoom out" onClick={() => zoomBy(1 / 1.45)} icon="minus" />
+          <MapBtn label="Locate Main Entrance" onClick={() => animateTo({ cx: MAIN_ENTRANCE.x, cy: MAIN_ENTRANCE.y - 45, z: 2.2 })} icon="door" />
+          <MapBtn label="Reset full 152-stall view" onClick={() => animateTo(FULL)} icon="expand" />
+          {onToggleFullscreen && (
+            <MapBtn
+              label={fullscreen ? "Exit fullscreen" : "Fullscreen map"}
+              onClick={onToggleFullscreen}
+              icon={fullscreen ? "close" : "zoomIn"}
+            />
+          )}
         </div>
-        <p className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-[#241A16]/12 bg-white/90 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wider text-[#241A16] shadow-sm backdrop-blur">
-          {view.z > 1.05 ? `${view.z.toFixed(1)}×` : "Drag · pinch · tap a stall"}
+
+        {/* Top-right Legend Card */}
+        <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowLegend((v) => !v)}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="rounded-xl border border-[#241A16]/15 bg-white/95 px-3 py-1.5 text-[11px] font-extrabold text-[#241A16] shadow-md backdrop-blur sm:hidden"
+          >
+            {showLegend ? "Hide Legend" : "Legend"}
+          </button>
+          {showLegend && (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="w-40 rounded-2xl border border-[#241A16]/15 bg-white/95 p-3 text-[11px] text-[#241A16] shadow-xl backdrop-blur"
+            >
+              <div className="mb-2 font-black text-xs uppercase tracking-wider text-[#641919]">Legend</div>
+              <ul className="space-y-1.5 font-semibold">
+                <li className="flex items-center gap-2">
+                  <span className="size-3.5 shrink-0 rounded bg-[#F97316]" /> Food Stall
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="size-3.5 shrink-0 rounded bg-[#0284C7]" /> Game Stall
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="size-3.5 shrink-0 rounded bg-[#94A3B8] border border-dashed border-stone-500" /> Pending Stall
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="size-3.5 shrink-0 rounded bg-[#EC4899]" /> Selected Stall
+                </li>
+                <li className="my-1 border-t border-stone-200 pt-1 flex items-center gap-2">
+                  <span className="grid size-4 place-items-center rounded-full bg-[#641919] text-[8px] font-black text-white">G</span> Entrance
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="grid size-4 place-items-center rounded-full bg-[#4F46E5] text-[7px] font-black text-white">WC</span> Washroom
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="grid size-4 place-items-center rounded-full bg-[#DC2626] text-[9px] font-black text-white">+</span> First Aid
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="grid size-4 place-items-center rounded-full bg-[#0284C7] text-[7px] font-black text-white">H₂O</span> Water
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="grid size-4 place-items-center rounded-full bg-[#7C3AED] text-[8px] font-black text-white">i</span> Info Desk
+                </li>
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom-left live zoom badge */}
+        <p className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-white/20 bg-[#241A16]/85 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#FFF6DE] shadow-md backdrop-blur">
+          {view.z > 1.05 ? `${view.z.toFixed(1)}× · ` : ""}152 Stalls · Drag / Pinch / Tap any marker
         </p>
       </div>
     </div>
   );
 });
 
-function SelectedLabel({ slot }: { slot: Slot }) {
+function SelectedLabel({ slot, rect }: { slot: Slot; rect: { x: number; y: number; w: number; h: number; side: string } }) {
   const st = slot.stallId ? stallById(slot.stallId) : undefined;
-  if (!st) return null;
-  const label = st.name.length > 22 ? st.name.slice(0, 21) + "…" : st.name;
-  const w = Math.max(125, label.length * 9 + 24);
-  const cx = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, slot.x + slot.width / 2));
-  const y = slot.side === "top" ? slot.y + slot.height + 12 : slot.y - 46;
+  const label = st ? `#${slot.stallNumber ?? slot.number} ${st.name}` : `Stall #${slot.stallNumber ?? slot.number}`;
+  const trimmed = label.length > 26 ? `${label.slice(0, 25)}…` : label;
+  const w = Math.max(142, trimmed.length * 7.8 + 22);
+  const cx = Math.min(W - w / 2 - 8, Math.max(w / 2 + 8, rect.x + rect.w / 2));
+  const y = rect.side === "top" ? rect.y + rect.h + 10 : rect.y - 38;
   return (
-    <g transform={`translate(${cx - w / 2} ${y})`}>
-      <rect width={w} height="34" rx="17" fill="#D94332" stroke="#FFFFFF" strokeWidth="2" />
-      <text x={w / 2} y="22" textAnchor="middle" fontSize="14" fontWeight="700" fill="#FFFFFF">
-        {label}
+    <g transform={`translate(${cx - w / 2} ${y})`} filter="url(#markerShadow)">
+      <rect width={w} height="30" rx="15" fill="#EC4899" stroke="#FFFFFF" strokeWidth="2" />
+      <text x={w / 2} y="19.5" textAnchor="middle" fontSize="12" fontWeight="800" fill="#FFFFFF">
+        {trimmed}
       </text>
     </g>
   );
 }
 
-function MapBtn({ label, onClick, icon }: { label: string; onClick: () => void; icon: "plus" | "minus" | "expand" | "door" }) {
+function MapBtn({ label, onClick, icon }: { label: string; onClick: () => void; icon: "plus" | "minus" | "expand" | "door" | "close" | "zoomIn" }) {
   return (
     <button
       type="button"
@@ -386,9 +528,9 @@ function MapBtn({ label, onClick, icon }: { label: string; onClick: () => void; 
       title={label}
       onClick={onClick}
       onPointerDown={(e) => e.stopPropagation()}
-      className="tap grid size-10 place-items-center rounded-xl border border-[#241A16]/12 bg-white/95 text-[#241A16] shadow-md backdrop-blur transition hover:bg-[#F5B82E]"
+      className="tap grid size-9 place-items-center rounded-xl border border-[#241A16]/15 bg-white/95 text-[#241A16] shadow-lg backdrop-blur transition hover:bg-[#F5B82E] sm:size-10"
     >
-      <Icon name={icon} size={18} />
+      <Icon name={icon} size={17} />
     </button>
   );
 }

@@ -20,15 +20,50 @@ describe("COLOURS 2027 Express API", () => {
     expect(JSON.stringify(res.body)).not.toContain("API_KEY");
   });
 
-  it("GET /api/stalls and /api/stalls/:id return festival data", async () => {
+  it("GET /api/stalls and /api/stalls/:id return 152 stall structure and verified details", async () => {
     const listRes = await request(app).get("/api/stalls");
     expect(listRes.status).toBe(200);
-    expect(listRes.body.stalls.length).toBe(18);
+    expect(listRes.body.stalls.length).toBe(152);
+
+    const confirmedRes = await request(app).get("/api/stalls?status=confirmed");
+    expect(confirmedRes.status).toBe(200);
+    expect(confirmedRes.body.stalls.length).toBe(18);
 
     const detailRes = await request(app).get("/api/stalls/chai-adda");
     expect(detailRes.status).toBe(200);
     expect(detailRes.body.stall.name).toBe("Chai Adda");
     expect(detailRes.body.menu.length).toBeGreaterThan(0);
+  });
+
+  it("GET /api/categories excludes prohibited games and returns 45 food + 25 game categories", async () => {
+    const res = await request(app).get("/api/categories");
+    expect(res.status).toBe(200);
+    expect(res.body.counts.food).toBe(45);
+    expect(res.body.counts.games).toBe(25);
+    expect(res.body.counts.prohibited).toBe(4);
+    const names = res.body.categories.map((c: { name: string }) => c.name);
+    expect(names).not.toContain("Dice");
+    expect(names).not.toContain("Cards");
+    expect(names).not.toContain("Lucky 7");
+    expect(names).not.toContain("Colour Ball");
+  });
+
+  it("GET /api/events and /api/auction return Sports (23), Culturals (5), Creo (9), and auction info", async () => {
+    const sports = await request(app).get("/api/events?section=sports");
+    expect(sports.status).toBe(200);
+    expect(sports.body.events.length).toBe(23);
+
+    const culturals = await request(app).get("/api/events?section=culturals");
+    expect(culturals.status).toBe(200);
+    expect(culturals.body.events.length).toBe(5);
+
+    const creo = await request(app).get("/api/events?section=creo");
+    expect(creo.status).toBe(200);
+    expect(creo.body.events.length).toBe(9);
+
+    const auction = await request(app).get("/api/auction");
+    expect(auction.status).toBe(200);
+    expect(auction.body.auction.depositInr).toBe(10000);
   });
 
   it("enforces authentication & RBAC on protected routes", async () => {

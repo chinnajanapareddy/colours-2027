@@ -20,21 +20,27 @@ const BOTTOM: { to: string; label: string; icon: IconName }[] = [
 const DESKTOP: { to: string; label: string }[] = [
   { to: "/", label: "Home" },
   { to: "/stalls", label: "Explore" },
+  { to: "/food", label: "Food" },
+  { to: "/games", label: "Games" },
   { to: "/map", label: "Map" },
-  { to: "/offers", label: "Offers" },
-  { to: "/categories", label: "Categories" },
+  { to: "/sports", label: "Events" },
   { to: "/plan", label: "My Plan" },
   { to: "/ai", label: "AI Assistant" },
-  { to: "/about", label: "About" },
 ];
 
 const DRAWER: { to: string; label: string; icon: IconName; note?: string }[] = [
   { to: "/welcome", label: "Festival Welcome", icon: "play" },
+  { to: "/stalls", label: "Explore All 152 Stalls", icon: "compass" },
+  { to: "/food", label: "Food Stalls (45 Cats)", icon: "fork" },
+  { to: "/games", label: "Game Stalls (25 Cats)", icon: "sparkle" },
+  { to: "/categories", label: "All Categories", icon: "grid" },
   { to: "/offers", label: "Special Offers", icon: "tag" },
-  { to: "/categories", label: "Food Categories", icon: "grid" },
-  { to: "/about", label: "About the festival", icon: "info" },
+  { to: "/sports", label: "Sports (23 Events)", icon: "flame" },
+  { to: "/culturals", label: "Culturals (5 Showcases)", icon: "star" },
+  { to: "/creo", label: "Creo (9 Contests)", icon: "star" },
+  { to: "/about", label: "About & Auction Rules", icon: "info" },
   { to: "/contact", label: "Contact", icon: "mail" },
-  { to: "/admin", label: "Admin portal", icon: "shield" },
+  { to: "/admin", label: "Admin Portal", icon: "shield" },
 ];
 
 function Header() {

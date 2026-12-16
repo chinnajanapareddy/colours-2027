@@ -105,25 +105,77 @@ export default function StallProfile({ id }: { id: string }) {
 
       <div className="wrap grid gap-8 py-8 sm:py-12 lg:grid-cols-[1fr_22rem]">
         <div className="min-w-0 space-y-10">
-          {/* Image-Based Food Menu */}
-          <section aria-labelledby="menu-h">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="eyebrow mb-1 text-[#D94332]">Digital Food Menu</p>
-                <h2 id="menu-h" className="display-bold text-3xl text-[#241A16] sm:text-4xl">
-                  The Menu
-                </h2>
+          {stall.allocationStatus === "pending_allocation" || stall.status === "pending" ? (
+            <section className="rounded-3xl border border-[#241A16]/10 bg-white p-6 sm:p-8">
+              <p className="eyebrow text-[#F28C28]">Auction Status</p>
+              <h2 className="display-bold mt-1 text-3xl text-[#241A16]">Pending Official Allocation</h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#78665A]">
+                Stall #{stallNumber(stall)} is reserved in the 152-stall festival ground system and awaits verified category allocation after the COLOURS 2027 Fete Food &amp; Game Auctions (16–17 December 2026 at Abdul Kalam Bhavan Seminar Hall).
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Button to="/about#auction" tone="tomato" size="sm">
+                  View Auction Guidelines
+                </Button>
+                <Button to="/categories" tone="cream" size="sm">
+                  Explore Proposed Categories
+                </Button>
               </div>
-              <div className="flex gap-2" role="group" aria-label="Diet filter">
-                <Chip active={diet === "all"} tone="tomato" onClick={() => setDiet("all")}>All</Chip>
-                <Chip active={diet === "veg"} tone="mustard" onClick={() => setDiet("veg")}>
-                  <span className="size-2 rounded-full bg-[#2E7D32]" /> Veg
-                </Chip>
-                <Chip active={diet === "nonveg"} tone="tomato" onClick={() => setDiet("nonveg")}>
-                  <span className="size-2 rounded-full bg-[#D94332]" /> Non-veg
-                </Chip>
+            </section>
+          ) : stall.mainCategory === "games" ? (
+            <section className="rounded-3xl border border-[#7C3AED]/20 bg-white p-6 sm:p-8">
+              <p className="eyebrow text-[#7C3AED]">Fete – Game Stall</p>
+              <h2 className="display-bold mt-1 text-3xl text-[#241A16]">
+                {stall.gameName || stall.name}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#78665A]">{stall.description}</p>
+              <dl className="mt-6 grid gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl bg-[#FFF6DE] p-4">
+                  <dt className="text-xs font-bold uppercase text-[#78665A]">Participation Price</dt>
+                  <dd className="mt-1 font-display text-2xl text-[#9E2424]">
+                    {stall.gamePrice != null ? rupee(stall.gamePrice) : "Pending / On-site"}
+                  </dd>
+                </div>
+                <div className="rounded-2xl bg-[#FFF6DE] p-4">
+                  <dt className="text-xs font-bold uppercase text-[#78665A]">Duration</dt>
+                  <dd className="mt-1 font-display text-xl text-[#241A16]">
+                    {stall.gameDuration || "On-site session"}
+                  </dd>
+                </div>
+                <div className="rounded-2xl bg-[#FFF6DE] p-4">
+                  <dt className="text-xs font-bold uppercase text-[#78665A]">Availability</dt>
+                  <dd className="mt-1 font-display text-xl text-[#2E7D32]">Active Arena</dd>
+                </div>
+              </dl>
+              {stall.gameRules && (
+                <div className="mt-5 rounded-2xl bg-[#FFF6DE]/70 p-4 text-sm text-[#241A16]">
+                  <strong className="font-bold text-[#7C3AED]">Game Rules: </strong>
+                  {stall.gameRules}
+                </div>
+              )}
+            </section>
+          ) : (
+            /* Image-Based Food Menu */
+            <section aria-labelledby="menu-h">
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="eyebrow mb-1 text-[#D94332]">Digital Food Menu</p>
+                  <h2 id="menu-h" className="display-bold text-3xl text-[#241A16] sm:text-4xl">
+                    The Menu
+                  </h2>
+                </div>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Diet filter">
+                  <Chip active={diet === "all"} tone="tomato" onClick={() => setDiet("all")}>All</Chip>
+                  <Chip active={diet === "veg"} tone="mustard" onClick={() => setDiet("veg")}>
+                    <span className="size-2 rounded-full bg-[#2E7D32]" /> Veg
+                  </Chip>
+                  <Chip active={diet === "nonveg"} tone="tomato" onClick={() => setDiet("nonveg")}>
+                    <span className="size-2 rounded-full bg-[#D94332]" /> Non-veg
+                  </Chip>
+                  <Chip active={diet === "egg"} tone="orange" onClick={() => setDiet("egg")}>
+                    <span className="size-2 rounded-full bg-[#D97706]" /> Egg
+                  </Chip>
+                </div>
               </div>
-            </div>
 
             {sections.length === 0 ? (
               <EmptyState
@@ -198,6 +250,7 @@ export default function StallProfile({ id }: { id: string }) {
               <DataTag /> Prices shown are in ₹ and reflect verified or sample festival menus.
             </div>
           </section>
+          )}
 
           {/* Offers */}
           {offs.length > 0 && (
@@ -232,7 +285,11 @@ export default function StallProfile({ id }: { id: string }) {
                 {slot && (
                   <div className="flex justify-between gap-3 border-t border-[#241A16]/10 pt-2.5">
                     <dt className="text-[#78665A]">Location</dt>
-                    <dd className="font-bold capitalize">{{ top: "North", right: "East", bottom: "South", left: "West" }[slot.side]} row</dd>
+                    <dd className="font-bold capitalize">
+                      {slot.side === "pending"
+                        ? "Pending Ground Coords"
+                        : `${{ top: "North", right: "East", bottom: "South", left: "West" }[slot.side] ?? "Ground"} row`}
+                    </dd>
                   </div>
                 )}
               </dl>

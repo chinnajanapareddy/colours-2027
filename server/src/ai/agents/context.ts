@@ -3,6 +3,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { festivalCache } from "../../cache/festivalCache.js";
 import { supabaseAdminConfigured, supabaseConfigured } from "../../config/env.js";
+import {
+  ALL_OFFICIAL_CATEGORIES,
+  ALL_OFFICIAL_EVENTS,
+  OFFICIAL_AUCTION_INFO,
+  OFFICIAL_FESTIVAL_INFO,
+  OFFICIAL_FOOD_CATEGORIES,
+  OFFICIAL_GAME_CATEGORIES,
+  PROHIBITED_GAME_NAMES,
+  type AllocationStatus,
+  type DietType,
+  type MainStallCategory,
+  type OfficialSection,
+} from "../../data/officialFestivalData.js";
 import { getSupabaseAdmin, getSupabasePublic } from "../../db/supabase.js";
 import type { AgentId } from "./prompts.js";
 
@@ -18,38 +31,70 @@ export interface FestivalContextData {
     startDate: string;
     endDate: string;
     venue: string;
+    expectedParticipation: string;
+    sections: string[];
+    totalStallSlots: number;
     centerLat?: number | null;
     centerLng?: number | null;
     mapZoom?: number;
+    auction: typeof OFFICIAL_AUCTION_INFO;
   };
-  categories: Array<{ id: string; name: string; short: string; blurb: string }>;
+  categories: Array<{
+    id: string;
+    name: string;
+    short: string;
+    blurb: string;
+    image?: string;
+    section: OfficialSection;
+    officialNumber?: number;
+    isSelectable: boolean;
+    isProhibited: boolean;
+    isOfficial: boolean;
+  }>;
+  prohibitedGames: readonly string[];
   stalls: Array<{
     id: string;
     slotId: string;
     slotNumber: string;
+    stallNumber: string;
     side: string;
+    zone?: string;
     x: number;
     y: number;
     lat?: number | null;
     lng?: number | null;
+    coordinatesVerified: boolean;
     name: string;
     vendor: string;
     tagline: string;
+    description?: string;
+    image?: string;
+    accent?: string;
+    mainCategory: MainStallCategory;
+    subcategoryId?: string | null;
+    allocationStatus: AllocationStatus;
     categoryIds: string[];
+    gameName?: string | null;
+    gameRules?: string | null;
+    gameDuration?: string | null;
+    gamePrice?: number | null;
     featured?: boolean;
     popular?: boolean;
+    status?: string;
   }>;
   menuItems: Array<{
     id: string;
     stallId: string;
     name: string;
     price: number;
-    diet: "veg" | "nonveg";
+    diet: DietType;
     section: string;
+    categoryId?: string | null;
     description?: string;
     image?: string | null;
     available: boolean;
     popular?: boolean;
+    featured?: boolean;
   }>;
   offers: Array<{
     id: string;
@@ -61,10 +106,19 @@ export interface FestivalContextData {
     offerPrice: number;
     validFrom: string;
     validTo: string;
+    image?: string;
   }>;
   events: Array<{
     id: string;
+    slug?: string;
     title: string;
+    description?: string;
+    section: "general" | "sports" | "culturals" | "creo";
+    subGroup?: string;
+    participationType?: string;
+    eligibility?: string;
+    feeInfo?: string;
+    timingConfirmed?: boolean;
     venue: string;
     dayIso: string;
     startTime: string;
@@ -81,6 +135,202 @@ export interface FestivalContextData {
     lng?: number | null;
     status: string;
   }>;
+  announcements: Array<{
+    id: string;
+    title: string;
+    body: string;
+    category: string;
+    pinned: boolean;
+  }>;
+  stats: {
+    totalStalls: number;
+    foodStallsAssigned: number;
+    gameStallsAssigned: number;
+    pendingAllocations: number;
+    officialFoodCategories: number;
+    officialGameCategories: number;
+    prohibitedGamesCount: number;
+    totalEvents: number;
+    missingCoordinatesCount: number;
+  };
+}
+
+function pad3(numStr: string | number): string {
+  const digits = String(numStr).replace(/\D/g, "");
+  return (digits || "0").padStart(3, "0");
+}
+
+function mergeOfficialCategories(
+  dbCategories: Array<{
+    id: string;
+    name: string;
+    short: string;
+    blurb?: string;
+    image?: string;
+    section?: OfficialSection;
+    official_number?: number;
+    is_selectable?: boolean;
+    is_prohibited?: boolean;
+    is_official?: boolean;
+  }>,
+): FestivalContextData["categories"] {
+  const byId = new Map<string, FestivalContextData["categories"][number]>();
+
+  for (const off of ALL_OFFICIAL_CATEGORIES) {
+    byId.set(off.id, {
+      id: off.id,
+      name: off.name,
+      short: off.short,
+      blurb: off.blurb,
+      image: off.image,
+      section: off.section,
+      officialNumber: off.officialNumber,
+      isSelectable: off.isSelectable,
+      isProhibited: off.isProhibited,
+      isOfficial: true,
+    });
+  }
+
+  for (const c of dbCategories) {
+    const existing = byId.get(c.id);
+    if (existing) {
+      byId.set(c.id, {
+        ...existing,
+        name: c.name || existing.name,
+        short: c.short || existing.short,
+        blurb: c.blurb || existing.blurb,
+        image: c.image || existing.image,
+        isSelectable: c.is_prohibited ? false : (c.is_selectable ?? existing.isSelectable),
+        isProhibited: c.is_prohibited ?? existing.isProhibited,
+      });
+    } else {
+      byId.set(c.id, {
+        id: c.id,
+        name: c.name,
+        short: c.short,
+        blurb: c.blurb ?? "",
+        image: c.image,
+        section: c.section ?? "food",
+        officialNumber: c.official_number,
+        isSelectable: c.is_prohibited ? false : (c.is_selectable ?? true),
+        isProhibited: c.is_prohibited ?? false,
+        isOfficial: c.is_official ?? false,
+      });
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+function normalizeStallsTo152(
+  rawStalls: FestivalContextData["stalls"],
+  slotsMap: Map<string, { id: string; number: string; side: string; x: number; y: number; lat?: number | null; lng?: number | null; coordinatesVerified?: boolean; zone?: string }>,
+): FestivalContextData["stalls"] {
+  const byNum = new Map<string, FestivalContextData["stalls"][number]>();
+  const usedSlots = new Set<string>();
+
+  for (const s of rawStalls) {
+    const num = pad3(s.stallNumber || s.slotNumber || "0");
+    if (num !== "000") {
+      byNum.set(num, { ...s, stallNumber: num });
+    }
+    if (s.slotId) usedSlots.add(s.slotId);
+  }
+
+  const slotByNum = new Map<string, { id: string; number: string; side: string; x: number; y: number; lat?: number | null; lng?: number | null; coordinatesVerified?: boolean; zone?: string }>();
+  for (const sl of slotsMap.values()) {
+    slotByNum.set(pad3(sl.number), sl);
+  }
+
+  const out: FestivalContextData["stalls"] = [];
+  for (let i = 1; i <= 152; i++) {
+    const num = pad3(i);
+    const existing = byNum.get(num);
+    if (existing) {
+      out.push(existing);
+      continue;
+    }
+
+    const sl = slotByNum.get(num);
+    const hasVerifiedCoords = Boolean(sl && (sl.coordinatesVerified || /^(T|R|B|L)\d{2}$/.test(sl.id)));
+    out.push({
+      id: `pending-stall-${num}`,
+      slotId: sl?.id ?? `P${num}`,
+      slotNumber: sl?.number ?? num,
+      stallNumber: num,
+      side: sl?.side ?? "pending",
+      zone: sl?.zone ?? (i <= 110 ? "food_zone" : "game_zone"),
+      x: sl?.x ?? 0,
+      y: sl?.y ?? 0,
+      lat: sl?.lat ?? null,
+      lng: sl?.lng ?? null,
+      coordinatesVerified: hasVerifiedCoords,
+      name: `Pending Allocation — Stall #${num}`,
+      vendor: "Pending Auction Allocation",
+      tagline: "Awaiting official auction allocation",
+      description: "Reserved ground slot awaiting official COLOURS 2027 auction allocation confirmation.",
+      image: "/img/biryani.jpg",
+      accent: "#78665A",
+      mainCategory: "unassigned",
+      subcategoryId: null,
+      allocationStatus: "pending_allocation",
+      categoryIds: [],
+      featured: false,
+      popular: false,
+      status: "pending",
+    });
+  }
+
+  return out;
+}
+
+function mergeOfficialEvents(dbEvents: FestivalContextData["events"]): FestivalContextData["events"] {
+  const byKey = new Map<string, FestivalContextData["events"][number]>();
+  for (const e of ALL_OFFICIAL_EVENTS) {
+    byKey.set(e.title.toLowerCase(), {
+      id: e.id,
+      slug: e.id,
+      title: e.title,
+      description: e.description,
+      section: e.section,
+      subGroup: e.subGroup,
+      participationType: e.participationType,
+      eligibility: e.eligibility,
+      feeInfo: e.feeInfo,
+      timingConfirmed: e.timingConfirmed,
+      venue: e.venue,
+      dayIso: e.dayIso,
+      startTime: e.startTime,
+      endTime: e.endTime,
+    });
+  }
+  for (const e of dbEvents) {
+    byKey.set(e.title.toLowerCase(), e);
+  }
+  return Array.from(byKey.values());
+}
+
+function computeStats(
+  stalls: FestivalContextData["stalls"],
+  categories: FestivalContextData["categories"],
+  events: FestivalContextData["events"],
+): FestivalContextData["stats"] {
+  const foodStallsAssigned = stalls.filter((s) => s.allocationStatus === "confirmed" && s.mainCategory === "food").length;
+  const gameStallsAssigned = stalls.filter((s) => s.allocationStatus === "confirmed" && s.mainCategory === "games").length;
+  const pendingAllocations = stalls.filter((s) => s.allocationStatus !== "confirmed").length;
+  const missingCoordinatesCount = stalls.filter((s) => !s.coordinatesVerified).length;
+
+  return {
+    totalStalls: stalls.length,
+    foodStallsAssigned,
+    gameStallsAssigned,
+    pendingAllocations,
+    officialFoodCategories: categories.filter((c) => c.section === "food" && c.isOfficial).length || OFFICIAL_FOOD_CATEGORIES.length,
+    officialGameCategories: categories.filter((c) => c.section === "games" && c.isOfficial).length || OFFICIAL_GAME_CATEGORIES.length,
+    prohibitedGamesCount: PROHIBITED_GAME_NAMES.length,
+    totalEvents: events.length,
+    missingCoordinatesCount,
+  };
 }
 
 function loadFallbackRaw(): FestivalContextData {
@@ -88,35 +338,61 @@ function loadFallbackRaw(): FestivalContextData {
   const rootRawPath = path.resolve(__dirname, "../../../../src/data/raw.json");
   const rawPath = fs.existsSync(localRawPath) ? localRawPath : rootRawPath;
   const raw = JSON.parse(fs.readFileSync(rawPath, "utf-8"));
-  const slotMap = new Map<string, { number: string; side: string; x: number; y: number }>(
-    (raw.slots ?? []).map((s: any) => [s.id, { number: s.number, side: s.side, x: s.x, y: s.y }]),
+
+  const slotMap = new Map<
+    string,
+    { id: string; number: string; side: string; x: number; y: number; coordinatesVerified?: boolean; zone?: string }
+  >(
+    (raw.slots ?? []).map((s: any) => [
+      s.id,
+      { id: s.id, number: s.number, side: s.side, x: s.x, y: s.y, coordinatesVerified: true, zone: "food_zone" },
+    ]),
   );
 
+  const rawStalls: FestivalContextData["stalls"] = (raw.stalls ?? []).map((s: any) => {
+    const sl = slotMap.get(s.slotId);
+    const num = pad3(sl?.number ?? "0");
+    return {
+      id: s.id,
+      slotId: s.slotId,
+      slotNumber: sl?.number ?? "?",
+      stallNumber: num,
+      side: sl?.side ?? "unknown",
+      zone: "food_zone",
+      x: sl?.x ?? 0,
+      y: sl?.y ?? 0,
+      coordinatesVerified: Boolean(sl),
+      name: s.name,
+      vendor: s.vendor,
+      tagline: s.tagline,
+      description: s.description,
+      image: s.image,
+      accent: s.accent,
+      mainCategory: "food",
+      subcategoryId: null,
+      allocationStatus: "confirmed",
+      categoryIds: s.categoryIds ?? [],
+      featured: s.featured,
+      popular: s.popular,
+      status: "active",
+    };
+  });
+
+  const stalls = normalizeStallsTo152(rawStalls, slotMap);
+  const categories = mergeOfficialCategories(raw.categories ?? []);
+  const events = mergeOfficialEvents([]);
+
   return {
-    festival: raw.festival,
-    categories: (raw.categories ?? []).map((c: any) => ({
-      id: c.id,
-      name: c.name,
-      short: c.short,
-      blurb: c.blurb,
-    })),
-    stalls: (raw.stalls ?? []).map((s: any) => {
-      const sl = slotMap.get(s.slotId);
-      return {
-        id: s.id,
-        slotId: s.slotId,
-        slotNumber: sl?.number ?? "?",
-        side: sl?.side ?? "unknown",
-        x: sl?.x ?? 0,
-        y: sl?.y ?? 0,
-        name: s.name,
-        vendor: s.vendor,
-        tagline: s.tagline,
-        categoryIds: s.categoryIds ?? [],
-        featured: s.featured,
-        popular: s.popular,
-      };
-    }),
+    festival: {
+      ...OFFICIAL_FESTIVAL_INFO,
+      centerLat: raw.festival?.centerLat ?? null,
+      centerLng: raw.festival?.centerLng ?? null,
+      mapZoom: raw.festival?.mapZoom ?? 17,
+      auction: OFFICIAL_AUCTION_INFO,
+    },
+    categories,
+    prohibitedGames: PROHIBITED_GAME_NAMES,
+    stalls,
     menuItems: (raw.menuItems ?? []).map((m: any) => ({
       id: m.id,
       stallId: m.stallId,
@@ -124,6 +400,7 @@ function loadFallbackRaw(): FestivalContextData {
       price: m.price,
       diet: m.diet,
       section: m.section,
+      description: m.description,
       available: Boolean(m.available),
       popular: m.popular,
     })),
@@ -137,8 +414,9 @@ function loadFallbackRaw(): FestivalContextData {
       offerPrice: o.offerPrice,
       validFrom: o.validFrom,
       validTo: o.validTo,
+      image: o.image,
     })),
-    events: [],
+    events,
     facilities: [
       {
         id: "main-entrance",
@@ -150,6 +428,16 @@ function loadFallbackRaw(): FestivalContextData {
         status: "active",
       },
     ],
+    announcements: [
+      {
+        id: "auction-notice",
+        title: "COLOURS 2027 Fete Food & Game Stall Auctions",
+        body: "16 and 17 December 2026 at Abdul Kalam Bhavan Seminar Hall. Participation deposit ₹10,000 per auction.",
+        category: "auction",
+        pinned: true,
+      },
+    ],
+    stats: computeStats(stalls, categories, events),
   };
 }
 
@@ -165,15 +453,16 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
 
   try {
     const sb = supabaseAdminConfigured ? getSupabaseAdmin() : getSupabasePublic();
-    const [festRes, catRes, stallRes, slotRes, menuRes, offerRes, eventRes, facRes] = await Promise.all([
+    const [festRes, catRes, stallRes, slotRes, menuRes, offerRes, eventRes, facRes, annRes] = await Promise.all([
       sb.from("festival_config").select("*").limit(1).maybeSingle(),
-      sb.from("categories").select("id,name,short,blurb").order("sort_order"),
-      sb.from("stalls").select("id,slot_id,name,vendor,tagline,category_ids,featured,popular").eq("status", "active"),
-      sb.from("map_slots").select("id,number,side,x,y,lat,lng"),
-      sb.from("menu_items").select("id,stall_id,name,price,diet,section,description,image,available,popular"),
-      sb.from("offers").select("id,stall_id,title,type,description,original_price,offer_price,valid_from,valid_to").eq("approval_status", "approved"),
-      sb.from("events").select("id,title,venue,day_iso,start_time,end_time").neq("status", "cancelled"),
-      sb.from("facilities").select("id,name,type,description,x,y,lat,lng,status").eq("status", "active"),
+      sb.from("categories").select("*").order("sort_order"),
+      sb.from("stalls").select("*").in("status", ["active", "pending"]),
+      sb.from("map_slots").select("*").order("number"),
+      sb.from("menu_items").select("*"),
+      sb.from("offers").select("*").eq("approval_status", "approved"),
+      sb.from("events").select("*").neq("status", "cancelled"),
+      sb.from("facilities").select("*").eq("status", "active"),
+      sb.from("festival_announcements").select("*").eq("active", true).order("pinned", { ascending: false }),
     ]);
 
     if (!festRes.data || !stallRes.data?.length) {
@@ -182,62 +471,134 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
       return fallback;
     }
 
-    const slotMap = new Map<string, { number: string; side: string; x: number; y: number; lat?: number | null; lng?: number | null }>(
+    const slotMap = new Map<
+      string,
+      { id: string; number: string; side: string; x: number; y: number; lat?: number | null; lng?: number | null; coordinatesVerified?: boolean; zone?: string }
+    >(
       (slotRes.data ?? []).map((s: any) => [
         s.id,
-        { number: s.number, side: s.side, x: s.x, y: s.y, lat: s.lat, lng: s.lng },
+        {
+          id: s.id,
+          number: s.number,
+          side: s.side,
+          x: s.x,
+          y: s.y,
+          lat: s.lat,
+          lng: s.lng,
+          coordinatesVerified: s.coordinates_verified ?? /^(T|R|B|L)\d{2}$/.test(s.id),
+          zone: s.zone ?? "food_zone",
+        },
       ]),
     );
 
+    const dbStalls: FestivalContextData["stalls"] = (stallRes.data ?? []).map((s: any) => {
+      const sl = slotMap.get(s.slot_id);
+      const isPending = s.allocation_status === "pending_allocation" || s.status === "pending";
+      const num = pad3(s.stall_number ?? sl?.number ?? "0");
+      return {
+        id: s.id,
+        slotId: s.slot_id ?? "",
+        slotNumber: sl?.number ?? s.stall_number ?? "?",
+        stallNumber: num,
+        side: sl?.side ?? "pending",
+        zone: sl?.zone ?? (s.main_category === "games" ? "game_zone" : "food_zone"),
+        x: sl?.x ?? 0,
+        y: sl?.y ?? 0,
+        lat: sl?.lat ?? null,
+        lng: sl?.lng ?? null,
+        coordinatesVerified: Boolean(s.coordinates_verified ?? sl?.coordinatesVerified ?? false),
+        name: s.name,
+        vendor: s.vendor,
+        tagline: s.tagline ?? "",
+        description: s.description ?? "",
+        image: s.image ?? "/img/biryani.jpg",
+        accent: s.accent ?? "#F97316",
+        mainCategory: (s.main_category as MainStallCategory) ?? (isPending ? "unassigned" : "food"),
+        subcategoryId: s.subcategory_id ?? null,
+        allocationStatus: (s.allocation_status as AllocationStatus) ?? (isPending ? "pending_allocation" : "confirmed"),
+        categoryIds: s.category_ids ?? [],
+        gameName: s.game_name ?? null,
+        gameRules: s.game_rules ?? null,
+        gameDuration: s.game_duration ?? null,
+        gamePrice: s.game_price != null ? Number(s.game_price) : null,
+        featured: Boolean(s.featured),
+        popular: Boolean(s.popular),
+        status: s.status ?? "active",
+      };
+    });
+
+    const stalls = normalizeStallsTo152(dbStalls, slotMap);
+    const categories = mergeOfficialCategories(catRes.data ?? []);
+    const dbEvents: FestivalContextData["events"] = (eventRes.data ?? []).map((e: any) => ({
+      id: e.id,
+      slug: e.slug ?? undefined,
+      title: e.title,
+      description: e.description ?? "",
+      section: (e.section as FestivalContextData["events"][number]["section"]) ?? "general",
+      subGroup: e.sub_group ?? "",
+      participationType: e.participation_type ?? "",
+      eligibility: e.eligibility ?? "",
+      feeInfo: e.fee_info ?? "Pending confirmation",
+      timingConfirmed: Boolean(e.timing_confirmed),
+      venue: e.venue ?? "Aditya University Campus",
+      dayIso: e.day_iso,
+      startTime: e.start_time,
+      endTime: e.end_time,
+    }));
+    const events = mergeOfficialEvents(dbEvents);
+
+    const announcements =
+      !annRes.error && annRes.data?.length
+        ? annRes.data.map((a: any) => ({
+            id: a.id,
+            title: a.title,
+            body: a.body,
+            category: a.category,
+            pinned: Boolean(a.pinned),
+          }))
+        : [
+            {
+              id: "auction-notice",
+              title: "COLOURS 2027 Fete Food & Game Stall Auctions",
+              body: "16 and 17 December 2026 at Abdul Kalam Bhavan Seminar Hall. Participation deposit ₹10,000 per auction.",
+              category: "auction",
+              pinned: true,
+            },
+          ];
+
     const snapshot: FestivalContextData = {
       festival: {
-        name: festRes.data.name,
-        institution: festRes.data.institution,
-        event: festRes.data.event,
-        dates: festRes.data.dates,
-        startDate: festRes.data.start_date,
-        endDate: festRes.data.end_date,
-        venue: festRes.data.venue,
+        name: festRes.data.name || OFFICIAL_FESTIVAL_INFO.name,
+        institution: festRes.data.institution || OFFICIAL_FESTIVAL_INFO.institution,
+        event: festRes.data.event || OFFICIAL_FESTIVAL_INFO.event,
+        dates: festRes.data.dates || OFFICIAL_FESTIVAL_INFO.dates,
+        startDate: festRes.data.start_date || OFFICIAL_FESTIVAL_INFO.startDate,
+        endDate: festRes.data.end_date || OFFICIAL_FESTIVAL_INFO.endDate,
+        venue: festRes.data.venue || OFFICIAL_FESTIVAL_INFO.venue,
+        expectedParticipation: festRes.data.expected_participation || OFFICIAL_FESTIVAL_INFO.expectedParticipation,
+        sections: OFFICIAL_FESTIVAL_INFO.sections,
+        totalStallSlots: 152,
         centerLat: festRes.data.center_lat,
         centerLng: festRes.data.center_lng,
         mapZoom: festRes.data.map_zoom,
+        auction: OFFICIAL_AUCTION_INFO,
       },
-      categories: (catRes.data ?? []).map((c: any) => ({
-        id: c.id,
-        name: c.name,
-        short: c.short,
-        blurb: c.blurb,
-      })),
-      stalls: (stallRes.data ?? []).map((s: any) => {
-        const sl = slotMap.get(s.slot_id);
-        return {
-          id: s.id,
-          slotId: s.slot_id ?? "",
-          slotNumber: sl?.number ?? "?",
-          side: sl?.side ?? "unknown",
-          x: sl?.x ?? 0,
-          y: sl?.y ?? 0,
-          lat: sl?.lat ?? null,
-          lng: sl?.lng ?? null,
-          name: s.name,
-          vendor: s.vendor,
-          tagline: s.tagline,
-          categoryIds: s.category_ids ?? [],
-          featured: s.featured,
-          popular: s.popular,
-        };
-      }),
+      categories,
+      prohibitedGames: PROHIBITED_GAME_NAMES,
+      stalls,
       menuItems: (menuRes.data ?? []).map((m: any) => ({
         id: m.id,
         stallId: m.stall_id,
         name: m.name,
         price: Number(m.price),
-        diet: m.diet,
+        diet: (m.diet as DietType) ?? "veg",
         section: m.section,
+        categoryId: m.category_id ?? null,
         description: m.description ?? "",
         image: m.image ?? null,
         available: Boolean(m.available),
-        popular: m.popular,
+        popular: Boolean(m.popular),
+        featured: Boolean(m.featured),
       })),
       offers: (offerRes.data ?? []).map((o: any) => ({
         id: o.id,
@@ -249,15 +610,9 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
         offerPrice: Number(o.offer_price),
         validFrom: o.valid_from,
         validTo: o.valid_to,
+        image: o.image,
       })),
-      events: (eventRes.data ?? []).map((e: any) => ({
-        id: e.id,
-        title: e.title,
-        venue: e.venue,
-        dayIso: e.day_iso,
-        startTime: e.start_time,
-        endTime: e.end_time,
-      })),
+      events,
       facilities: (facRes.data ?? []).map((f: any) => ({
         id: f.id,
         name: f.name,
@@ -269,6 +624,8 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
         lng: f.lng,
         status: f.status,
       })),
+      announcements,
+      stats: computeStats(stalls, categories, events),
     };
 
     festivalCache.set(snapshot);
@@ -279,8 +636,8 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
 }
 
 /**
- * Selective retrieval: extracts only relevant records for the specific agent
- * and user query instead of sending the entire database on every request.
+ * Selective retrieval across all 152 stalls, 45 Food + 25 Game categories,
+ * Sports/Culturals/Creo events, and official auction rules.
  */
 export function retrieveRelevantContext(
   full: FestivalContextData,
@@ -293,10 +650,11 @@ export function retrieveRelevantContext(
     foodPreferences?: string[];
   },
 ): FestivalContextData {
-  const tokens = query
-    .toLowerCase()
+  const lowerQuery = query.toLowerCase();
+  const tokens = lowerQuery
     .split(/[^a-z0-9]+/)
     .filter((t) => t.length >= 2);
+  const numericTokens = lowerQuery.match(/\d+/g)?.map((n) => n.padStart(3, "0")) ?? [];
 
   const matchesText = (hay: string) => {
     if (tokens.length === 0) return false;
@@ -312,33 +670,39 @@ export function retrieveRelevantContext(
     menuPool = menuPool.filter((m) => m.price <= filters.budget!);
   }
 
-  // Score stalls by relevance
+  const wantsGames = /\b(game|games|scary|vr|ar|archery|dart|jukebox|tattoo|shoot|ping pong|biking|prohibit|dice|cards)\b/i.test(lowerQuery);
+
   const scoredStalls = full.stalls
     .map((s) => {
       let score = 0;
-      if (filters?.selectedStallId === s.id) score += 100;
-      if (filters?.foodPreferences?.some((cat) => s.categoryIds.includes(cat))) score += 20;
-      if (matchesText(`${s.name} ${s.vendor} ${s.tagline} ${s.side} ${s.slotNumber} ${s.categoryIds.join(" ")}`)) {
-        score += 30;
-      }
+      if (filters?.selectedStallId === s.id) score += 200;
+      if (numericTokens.includes(s.stallNumber) || numericTokens.includes(pad3(s.slotNumber))) score += 250;
+      if (s.allocationStatus === "confirmed") score += 25;
+      else score -= 15; // prioritize confirmed allocations unless exact stall # queried
+
+      if (wantsGames && s.mainCategory === "games") score += 45;
+      if (!wantsGames && s.mainCategory === "food") score += 10;
+      if (filters?.foodPreferences?.some((cat) => s.categoryIds.includes(cat))) score += 25;
+
+      const hay = `${s.id} ${s.stallNumber} ${s.slotNumber} ${s.name} ${s.vendor} ${s.tagline} ${s.mainCategory} ${s.subcategoryId ?? ""} ${s.gameName ?? ""} ${s.side} ${s.categoryIds.join(" ")}`;
+      if (matchesText(hay)) score += 40;
+
       const stallDishes = menuPool.filter((m) => m.stallId === s.id);
-      if (stallDishes.some((m) => matchesText(`${m.name} ${m.section}`))) score += 25;
-      if (s.featured || s.popular) score += 5;
-      if (stallDishes.length === 0 && agent === "recommend") score -= 10;
+      if (stallDishes.some((m) => matchesText(`${m.name} ${m.section} ${m.description ?? ""}`))) score += 35;
+      if (s.featured || s.popular) score += 6;
+      if (stallDishes.length === 0 && agent === "recommend" && s.mainCategory !== "food") score -= 20;
       return { stall: s, score };
     })
     .sort((a, b) => b.score - a.score);
 
-  const maxStalls = agent === "map" ? 18 : agent === "dayplan" ? 14 : 10;
+  const maxStalls = agent === "map" ? 22 : agent === "dayplan" ? 18 : 14;
   const selectedStalls = scoredStalls.slice(0, maxStalls).map((x) => x.stall);
   const selectedStallIds = new Set(selectedStalls.map((s) => s.id));
 
   const relevantMenu =
     agent === "map"
-      ? [] // Map agent focuses on locations, coordinates, categories, and facilities
-      : menuPool
-          .filter((m) => selectedStallIds.has(m.stallId))
-          .slice(0, agent === "dayplan" ? 45 : 35);
+      ? []
+      : menuPool.filter((m) => selectedStallIds.has(m.stallId)).slice(0, agent === "dayplan" ? 45 : 38);
 
   const relevantOffers =
     agent === "map"
@@ -346,15 +710,31 @@ export function retrieveRelevantContext(
       : full.offers.filter((o) => selectedStallIds.has(o.stallId) || matchesText(`${o.title} ${o.description}`));
 
   const relevantFacilities = agent === "map" || agent === "chat" ? full.facilities : [];
-  const relevantEvents = agent === "dayplan" || agent === "chat" ? full.events : [];
+
+  const relevantEvents =
+    agent === "dayplan" || agent === "chat"
+      ? full.events
+          .filter((e) => {
+            if (agent === "dayplan") return true;
+            return (
+              e.section === "general" ||
+              matchesText(`${e.title} ${e.section} ${e.subGroup ?? ""} ${e.participationType ?? ""}`) ||
+              /sport|cultural|creo|event|competition|schedule|dance|singing|football|chess|fashion/i.test(lowerQuery)
+            );
+          })
+          .slice(0, agent === "dayplan" ? 30 : 25)
+      : [];
 
   return {
     festival: full.festival,
     categories: full.categories,
+    prohibitedGames: full.prohibitedGames,
     stalls: selectedStalls,
     menuItems: relevantMenu,
     offers: relevantOffers,
     events: relevantEvents,
     facilities: relevantFacilities,
+    announcements: full.announcements,
+    stats: full.stats,
   };
 }

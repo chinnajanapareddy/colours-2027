@@ -34,7 +34,8 @@ export default function Explore() {
   const status = useDataReady();
   const q = query.get("q") ?? "";
   const cat = query.get("cat") ?? "all";
-  const diet = (query.get("diet") ?? "all") as "all" | "veg" | "nonveg";
+  const section = (query.get("section") ?? "confirmed") as "confirmed" | "all" | "food" | "games" | "pending";
+  const diet = (query.get("diet") ?? "all") as "all" | "veg" | "nonveg" | "egg";
   const onlyOffers = query.get("offers") === "1";
   const onlyPopular = query.get("popular") === "1";
   const sort = (query.get("sort") ?? "relevance") as (typeof SORTS)[number]["id"];
@@ -43,7 +44,20 @@ export default function Explore() {
 
   const filteredStalls = useMemo(() => {
     let list: Stall[] = stalls.filter((s) => stallMatches(s, q));
-    if (cat !== "all") list = list.filter((s) => s.categoryIds.includes(cat));
+    if (section === "confirmed") list = list.filter((s) => s.allocationStatus !== "pending_allocation" && s.status !== "pending");
+    else if (section === "food") list = list.filter((s) => s.mainCategory === "food" && s.allocationStatus !== "pending_allocation");
+    else if (section === "games") list = list.filter((s) => s.mainCategory === "games");
+    else if (section === "pending") list = list.filter((s) => s.allocationStatus === "pending_allocation" || s.status === "pending");
+
+    if (cat !== "all") {
+      const catName = categoryById(cat)?.name?.split(" ")[0]?.toLowerCase() ?? "";
+      list = list.filter(
+        (s) =>
+          s.subcategoryId === cat ||
+          s.categoryIds.includes(cat) ||
+          (catName ? `${s.name} ${s.tagline}`.toLowerCase().includes(catName) : false),
+      );
+    }
     if (diet !== "all") list = list.filter((s) => menuForStall(s.id).some((m) => m.diet === diet));
     if (onlyOffers) list = list.filter((s) => offersForStall(s.id).length > 0);
     if (onlyPopular) list = list.filter((s) => s.popular);
@@ -56,7 +70,7 @@ export default function Explore() {
     else if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name));
     else sorted.sort((a, b) => Number(!!b.popular) - Number(!!a.popular) || num(a) - num(b));
     return sorted;
-  }, [q, cat, diet, onlyOffers, onlyPopular, sort, budget]);
+  }, [q, cat, section, diet, onlyOffers, onlyPopular, sort, budget]);
 
   const filteredDishes = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -132,11 +146,29 @@ export default function Explore() {
             </label>
           </div>
 
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 no-scrollbar sm:mx-0 sm:px-0" role="group" aria-label="Zone filter">
+            <Chip active={section === "confirmed"} tone="tomato" onClick={() => setQuery({ section: null })}>
+              Confirmed Stalls ({stalls.filter((s) => s.allocationStatus !== "pending_allocation").length})
+            </Chip>
+            <Chip active={section === "all"} tone="crimson" onClick={() => setQuery({ section: "all" })}>
+              All {stalls.length} Slots
+            </Chip>
+            <Chip active={section === "food"} tone="orange" onClick={() => setQuery({ section: "food" })}>
+              Food Stalls
+            </Chip>
+            <Chip active={section === "games"} tone="ink" onClick={() => setQuery({ section: "games" })}>
+              Game Stalls
+            </Chip>
+            <Chip active={section === "pending"} tone="mustard" onClick={() => setQuery({ section: "pending" })}>
+              Pending Allocation ({stalls.filter((s) => s.allocationStatus === "pending_allocation").length})
+            </Chip>
+          </div>
+
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 no-scrollbar sm:mx-0 sm:px-0" role="group" aria-label="Category filter">
             <Chip active={cat === "all"} tone="tomato" onClick={() => setQuery({ cat: null })}>
-              All stalls
+              All categories
             </Chip>
-            {categories.map((c) => (
+            {categories.filter((c) => c.isSelectable !== false).slice(0, 20).map((c) => (
               <Chip key={c.id} active={cat === c.id} tone="orange" onClick={() => setQuery({ cat: c.id })}>
                 {c.short}
               </Chip>
@@ -169,6 +201,9 @@ export default function Explore() {
           </Chip>
           <Chip active={diet === "nonveg"} tone="tomato" onClick={() => setQuery({ diet: diet === "nonveg" ? null : "nonveg" })}>
             <span className="size-2 rounded-full bg-[#D94332]" /> Non-veg
+          </Chip>
+          <Chip active={diet === "egg"} tone="orange" onClick={() => setQuery({ diet: diet === "egg" ? null : "egg" })}>
+            <span className="size-2 rounded-full bg-[#D97706]" /> Egg
           </Chip>
           <Chip active={onlyOffers} tone="orange" onClick={() => setQuery({ offers: onlyOffers ? null : "1" })}>
             <Icon name="tag" size={13} /> Special offers

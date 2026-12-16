@@ -51,7 +51,7 @@ function TimelineItem({ item, index, groupSize, editable }: { item: PlanItem; in
           <Icon name="store" size={14} className="text-[#F28C28]" />
           <span className="font-bold text-[#241A16]">{stall?.name ?? "Unknown stall"}</span>
           {stall && <span>· Stall {stallNumber(stall)}</span>}
-          {slot && <span>· {{ top: "North", right: "East", bottom: "South", left: "West" }[slot.side]} row</span>}
+          {slot && <span>· {{ top: "Top", right: "East", bottom: "Bottom", left: "West", pending: "Perimeter" }[slot.side]} row</span>}
         </p>
 
         <dl className="mt-3 grid grid-cols-3 gap-2 text-center">

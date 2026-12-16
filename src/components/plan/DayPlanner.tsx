@@ -50,7 +50,7 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
   const [depart, setDepart] = useState(plan.depart);
   const [budget, setBudget] = useState<string>(plan.budget ? String(plan.budget) : "");
   const [group, setGroup] = useState(plan.groupSize);
-  const [diet, setDiet] = useState<"any" | "veg" | "nonveg">("any");
+  const [diet, setDiet] = useState<"any" | "veg" | "nonveg" | "egg">("any");
   const [foods, setFoods] = useState<string[]>([]);
   const [acts, setActs] = useState<string[]>(["popular"]);
   const [status, setStatus] = useState<PlannerStatus>({ kind: "idle" });
@@ -92,7 +92,7 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
         depart: o.depart,
         budgetPerPerson: o.budgetPerPerson,
         groupSize: o.groupSize,
-        diet: o.diet,
+        diet: o.diet === "egg" ? "any" : o.diet,
         foodPreferences: o.foodPreferences,
         activityPreferences: o.activityPreferences,
       });
@@ -179,7 +179,7 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
       <div>
         <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#241A16]">Diet</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Diet">
-          {([["any", "Anything"], ["veg", "Veg only"], ["nonveg", "Non-veg only"]] as const).map(([id, label]) => (
+          {([["any", "Anything"], ["veg", "Veg only"], ["nonveg", "Non-veg"], ["egg", "Egg"]] as const).map(([id, label]) => (
             <Chip key={id} active={diet === id} tone={id === "nonveg" ? "tomato" : "mustard"} onClick={() => setDiet(id)}>
               {label}
             </Chip>

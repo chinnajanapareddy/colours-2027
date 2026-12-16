@@ -187,18 +187,20 @@ export function Chip({
   );
 }
 
-/* ───────── Veg / non-veg mark ───────── */
+/* ───────── Veg / non-veg / egg mark ───────── */
 export function DietMark({ diet, withLabel }: { diet: Diet; withLabel?: boolean }) {
-  const c = diet === "veg" ? "#2E7D32" : "#D94332";
+  const c = diet === "veg" ? "#2E7D32" : diet === "egg" ? "#D97706" : "#D94332";
+  const label = diet === "veg" ? "Veg" : diet === "egg" ? "Egg" : "Non-veg";
+  const full = diet === "veg" ? "Vegetarian" : diet === "egg" ? "Contains Egg" : "Non-vegetarian";
   return (
-    <span className="inline-flex items-center gap-1.5" title={diet === "veg" ? "Vegetarian" : "Non-vegetarian"}>
+    <span className="inline-flex items-center gap-1.5" title={full}>
       <span className="grid size-4 place-items-center rounded-[4px] border bg-white" style={{ borderColor: c }}>
         <span className="size-2 rounded-full" style={{ background: c }} />
       </span>
       {withLabel ? (
-        <span className="text-xs font-semibold">{diet === "veg" ? "Veg" : "Non-veg"}</span>
+        <span className="text-xs font-semibold">{label}</span>
       ) : (
-        <span className="sr-only">{diet === "veg" ? "Vegetarian" : "Non-vegetarian"}</span>
+        <span className="sr-only">{full}</span>
       )}
     </span>
   );

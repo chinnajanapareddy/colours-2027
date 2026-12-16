@@ -1,62 +1,138 @@
-import { categories, stalls } from "@/data";
-import { CategoryTile, StallCard } from "@/components/cards";
+import { useState } from "react";
+import { officialFoodCategories, officialGameCategories, prohibitedGames, stalls } from "@/data";
 import { Link } from "@/lib/router";
 import { Icon } from "@/components/ui/Icon";
-import { PageHeader, SampleNotice } from "@/components/ui/primitives";
+import { Button, Chip, PageHeader, SampleNotice } from "@/components/ui/primitives";
 
 export default function Categories() {
+  const [tab, setTab] = useState<"all" | "food" | "games">("all");
+  const foodCats = officialFoodCategories();
+  const gameCats = officialGameCategories();
+
+  const countForCategory = (catId: string, catName: string) =>
+    stalls.filter(
+      (s) =>
+        s.allocationStatus === "confirmed" &&
+        (s.subcategoryId === catId ||
+          s.categoryIds.includes(catId) ||
+          s.name.toLowerCase().includes(catName.split(" ")[0].toLowerCase())),
+    ).length;
+
   return (
     <div className="min-h-screen bg-[#FFF6DE] text-[#241A16]">
       <PageHeader
-        eyebrow="Food Categories"
+        eyebrow="Official Auction Categories"
         title={
           <>
-            PICK YOUR <span className="text-[#F5B82E]">CRAVING</span>
+            45 FOOD &amp; <span className="text-[#F5B82E]">25 GAME</span> CATEGORIES
           </>
         }
       >
-        Eight street-food zones across the Aditya University festival ground. Tap a category to explore its kitchens.
+        Complete official proposed categories from the COLOURS 2027 Fete Food &amp; Game Stall Auction documents at Aditya University.
       </PageHeader>
 
       <section className="wrap py-8 sm:py-12">
-        <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-          {categories.map((c, i) => (
-            <CategoryTile key={c.id} category={c} index={i} size="lg" />
-          ))}
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            <Chip active={tab === "all"} onClick={() => setTab("all")}>
+              All ({foodCats.length + gameCats.length})
+            </Chip>
+            <Chip active={tab === "food"} tone="tomato" onClick={() => setTab("food")}>
+              Food Stalls ({foodCats.length})
+            </Chip>
+            <Chip active={tab === "games"} tone="mustard" onClick={() => setTab("games")}>
+              Game Stalls ({gameCats.length})
+            </Chip>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button to="/food" tone="tomato" size="sm">
+              Browse Food Stalls
+            </Button>
+            <Button to="/games" tone="ink" size="sm">
+              Browse Game Stalls
+            </Button>
+          </div>
         </div>
-      </section>
 
-      <section className="border-t border-[#241A16]/10 bg-white py-10 sm:py-16">
-        <div className="wrap space-y-12">
-          {categories.map((c) => {
-            const list = stalls.filter((s) => s.categoryIds.includes(c.id)).slice(0, 3);
-            return (
-              <div key={c.id}>
-                <div className="mb-5 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="eyebrow text-[#F28C28]">{c.short}</p>
-                    <h2 className="display-bold mt-1 text-2xl text-[#241A16] sm:text-4xl">{c.name}</h2>
-                    <p className="mt-1 text-sm text-[#78665A]">{c.blurb}</p>
-                  </div>
-                  <Link
-                    to={`/stalls?cat=${c.id}`}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#D94332] px-4 text-xs font-bold uppercase tracking-wide text-white transition hover:bg-[#9E2424]"
-                  >
-                    See all <Icon name="arrow" size={14} />
-                  </Link>
-                </div>
-                <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-                  {list.map((s) => (
-                    <div key={s.id} className="w-[78%] shrink-0 snap-start sm:w-auto [&>article]:h-full">
-                      <StallCard stall={s} />
-                    </div>
-                  ))}
-                </div>
+        {(tab === "all" || tab === "food") && (
+          <div className="mb-12">
+            <div className="mb-4 flex items-end justify-between">
+              <div>
+                <p className="eyebrow text-[#D94332]">Fete – Food Stalls</p>
+                <h2 className="display-bold text-2xl text-[#241A16] sm:text-3xl">45 Official Food Categories</h2>
               </div>
-            );
-          })}
-          <SampleNotice />
-        </div>
+              <Link to="/food" className="text-xs font-bold uppercase tracking-wider text-[#9E2424] hover:underline">
+                View Food Stalls →
+              </Link>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+              {foodCats.map((c) => {
+                const count = countForCategory(c.id, c.name);
+                return (
+                  <Link
+                    key={c.id}
+                    to={`/stalls?cat=${c.id}`}
+                    className="group flex items-center gap-3 rounded-2xl border border-[#241A16]/10 bg-white p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#F28C28]"
+                  >
+                    <img src={c.image} alt={c.name} loading="lazy" className="size-12 shrink-0 rounded-xl object-cover" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#F28C28]">
+                        Food #{c.officialNumber}
+                      </p>
+                      <h3 className="truncate font-display text-sm uppercase text-[#241A16] group-hover:text-[#9E2424]">
+                        {c.name}
+                      </h3>
+                      <p className="text-[11px] text-[#78665A]">
+                        {count > 0 ? `${count} allocated` : "Proposed category"}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {(tab === "all" || tab === "games") && (
+          <div>
+            <div className="mb-4 flex items-end justify-between">
+              <div>
+                <p className="eyebrow text-[#7C3AED]">Fete – Game Stalls</p>
+                <h2 className="display-bold text-2xl text-[#241A16] sm:text-3xl">25 Approved Game Categories</h2>
+              </div>
+              <Link to="/games" className="text-xs font-bold uppercase tracking-wider text-[#7C3AED] hover:underline">
+                View Game Stalls →
+              </Link>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+              {gameCats.map((c) => (
+                <Link
+                  key={c.id}
+                  to={`/games`}
+                  className="group flex items-center gap-3 rounded-2xl border border-[#7C3AED]/15 bg-white p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#7C3AED]"
+                >
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#7C3AED]/12 font-display text-base text-[#7C3AED]">
+                    {c.officialNumber}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#7C3AED]">Approved Game</p>
+                    <h3 className="truncate font-display text-sm uppercase text-[#241A16]">{c.name}</h3>
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#9E2424]/25 bg-[#9E2424]/8 p-4 text-sm">
+              <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-[#9E2424]" />
+              <p className="text-[#241A16]">
+                <strong className="text-[#9E2424]">Prohibited Games (Excluded):</strong>{" "}
+                {prohibitedGames.join(", ")} are barred under COLOURS 2027 auction rules and cannot be selected or allocated.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <SampleNotice className="mt-8" />
       </section>
     </div>
   );

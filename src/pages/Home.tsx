@@ -237,20 +237,41 @@ function FoodShowcaseBand() {
 }
 
 function CategoriesSection() {
+  const featuredCats = categories.filter((c) => c.isOfficial && c.isSelectable).slice(0, 8);
+  const festivalSections = [
+    { label: "Fete – Food Stalls", meta: "45 Categories", to: "/food", tone: "bg-[#D94332] text-white" },
+    { label: "Fete – Game Stalls", meta: "25 Approved Games", to: "/games", tone: "bg-[#7C3AED] text-white" },
+    { label: "Sports", meta: "23 Athletics & Team", to: "/sports", tone: "bg-[#F28C28] text-white" },
+    { label: "Culturals", meta: "5 Stage Showcases", to: "/culturals", tone: "bg-[#9E2424] text-white" },
+    { label: "Creo", meta: "9 Creative Contests", to: "/creo", tone: "bg-[#F5B82E] text-[#241A16]" },
+  ];
   return (
     <section className="bg-white py-14 text-[#241A16] sm:py-18" aria-labelledby="cat-h">
       <div className="wrap">
+        <div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {festivalSections.map((sec) => (
+            <Link
+              key={sec.to}
+              to={sec.to}
+              className={cn("rounded-2xl p-4 shadow-sm transition hover:-translate-y-0.5", sec.tone)}
+            >
+              <p className="text-[11px] font-bold uppercase tracking-wider opacity-85">{sec.meta}</p>
+              <h3 className="mt-1 font-display text-lg uppercase leading-tight">{sec.label}</h3>
+            </Link>
+          ))}
+        </div>
+
         <SectionHeading
-          eyebrow="Eight culinary zones"
-          title={<span id="cat-h">Explore by Cuisine</span>}
+          eyebrow="45 Food & 25 Game Auction Categories"
+          title={<span id="cat-h">Explore Official Categories</span>}
           action={
             <Button to="/categories" tone="tomato" size="sm" iconRight="arrow" className="hidden sm:inline-flex">
-              All categories
+              All 70 categories
             </Button>
           }
         />
         <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-4">
-          {categories.map((c, i) => (
+          {featuredCats.map((c, i) => (
             <CategoryTile key={c.id} category={c} index={i} />
           ))}
         </div>

@@ -1,5 +1,5 @@
 import hero from "@/assets/hero.jpg";
-import { festival, offers, stalls } from "@/data";
+import { auctionInfo, festival, prohibitedGames, stalls } from "@/data";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { BrushDivider, Button, PageHeader, SampleNotice } from "@/components/ui/primitives";
 
@@ -7,20 +7,20 @@ export default function About() {
   const pillars: { icon: IconName; title: string; body: string; accent: string }[] = [
     {
       icon: "fork",
-      title: "Street Food Craft",
-      body: "From authentic Godavari tiffins and copper-handi dum biryani to wood-fired pizza and kulhad chai — every dish in one place.",
+      title: "Fete – Food & Games",
+      body: "152 total stall slots across 45 official Food categories and 25 approved Game categories (with strict prohibited-game rules).",
       accent: "bg-[#D94332] text-white",
     },
     {
       icon: "sparkle",
-      title: "Culture & Energy",
-      body: "Three days of university concerts, live performances, culinary showcases and celebrations for students across India.",
+      title: "Sports, Culturals & Creo",
+      body: "23 athletic sports tournaments, 5 cultural stage showcases, and 9 creative Creo competitions across three festival days.",
       accent: "bg-[#F28C28] text-white",
     },
     {
       icon: "map",
-      title: "Guided Navigation",
-      body: "An interactive festival map that highlights stalls, facilities, and walking routes directly from the Main Entrance.",
+      title: "Guided Navigation & AI",
+      body: "Interactive 152-stall ground map and Gemini-powered AI concierge answering stalls, auction rules, categories, and routes.",
       accent: "bg-[#F5B82E] text-[#241A16]",
     },
   ];
@@ -28,31 +28,31 @@ export default function About() {
   return (
     <div className="min-h-screen bg-[#FFF6DE] text-[#241A16]">
       <PageHeader
-        eyebrow="About the Festival"
+        eyebrow={festival.event}
         title={
           <>
             COLOURS <span className="text-[#F5B82E]">’27</span> · ADITYA UNIVERSITY
           </>
         }
       >
-        {festival.event} — {festival.dates} at {festival.venue}.
+        {festival.dates} at {festival.venue} — Expecting {festival.expectedParticipation}.
       </PageHeader>
 
       <section className="wrap grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-[1.2fr_1fr]">
         <div>
-          <p className="eyebrow mb-2 text-[#D94332]">Festival Story</p>
+          <p className="eyebrow mb-2 text-[#D94332]">Official National Youth Festival</p>
           <h2 className="display-bold text-3xl text-[#241A16] sm:text-4xl">
-            Where Aditya University’s youth, culture and street-food passion come alive.
+            Where 50,000+ youth aspirants gather at Aditya University, Surampalem.
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-[#78665A] sm:text-base">
-            Every January on the Surampalem campus, COLOURS gathers thousands of students, performers and food artisans. This platform brings together live stall menus, special offers, personalised AI planning and ground navigation.
+            Spanning Fete Food Stalls, Fete Game Stalls, Sports, Culturals, and Creo, COLOURS 2027 unites campus innovation, culinary culture, competitions, and seamless mobile planning.
           </p>
 
           <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Fact label="Dates" value="Jan 7–9" />
-            <Fact label="Venue" value="Surampalem" />
-            <Fact label="Stalls" value={`${stalls.length}+`} />
-            <Fact label="Offers" value={String(offers.length)} />
+            <Fact label="Dates" value="7–9 Jan 2027" />
+            <Fact label="Aspirants" value="50,000" />
+            <Fact label="Stall System" value={String(stalls.length)} />
+            <Fact label="Sections" value="5 Divisions" />
           </dl>
         </div>
 
@@ -77,18 +77,75 @@ export default function About() {
         <BrushDivider fill="#FFF6DE" className="-mt-1" />
       </section>
 
-      <section className="wrap py-12 sm:py-16">
+      {/* Official Food & Game Auction Information */}
+      <section id="auction" className="wrap py-12 sm:py-16">
+        <div className="rounded-3xl border border-[#241A16]/12 bg-white p-6 shadow-lg sm:p-10">
+          <p className="eyebrow text-[#9E2424]">Official Auction Guidelines</p>
+          <h2 className="display-bold mt-1 text-3xl text-[#241A16] sm:text-4xl">
+            Food &amp; Game Stall Auction Rules
+          </h2>
+          <p className="mt-2 text-sm text-[#78665A]">
+            <strong>Auction Dates:</strong> {auctionInfo.dates} · <strong>Venue:</strong> {auctionInfo.venue}
+          </p>
+
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
+            <div className="rounded-2xl bg-[#FFF6DE] p-5 sm:p-6">
+              <h3 className="font-display text-xl uppercase text-[#9E2424]">Eligibility</h3>
+              <ul className="mt-3 space-y-2.5 text-sm text-[#241A16]">
+                {auctionInfo.eligibility.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <Icon name="check" size={16} className="mt-0.5 shrink-0 text-[#2E7D32]" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-5 rounded-xl border border-[#9E2424]/20 bg-white p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#9E2424]">Official Auction Contacts</p>
+                <div className="mt-2 space-y-1 text-sm font-semibold text-[#241A16]">
+                  {auctionInfo.contacts.map((c) => (
+                    <p key={c.name}>
+                      {c.name}: <span className="text-[#9E2424]">{c.phone}</span>
+                    </p>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl bg-[#9E2424]/10 p-3.5 text-xs text-[#241A16]">
+                <strong className="text-[#9E2424]">Prohibited Games Notice:</strong>{" "}
+                {prohibitedGames.join(", ")} are barred from auction bidding and stall allocation.
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-[#FFF6DE] p-5 sm:p-6">
+              <h3 className="font-display text-xl uppercase text-[#9E2424]">Rules &amp; Conditions</h3>
+              <ol className="mt-3 space-y-2.5 text-sm text-[#241A16]">
+                {auctionInfo.rules.map((rule, idx) => (
+                  <li key={rule} className="flex items-start gap-2.5">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#9E2424] text-xs font-bold text-white">
+                      {idx + 1}
+                    </span>
+                    <span>{rule}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="wrap pb-14">
         <div className="flex flex-col gap-5 rounded-3xl bg-[#F28C28] p-7 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:p-10">
           <div>
             <p className="eyebrow mb-2 text-[#FFF6DE]">Visitor Support</p>
-            <h2 className="display-bold text-2xl sm:text-4xl">Questions about the food ground?</h2>
+            <h2 className="display-bold text-2xl sm:text-4xl">Explore 152 stalls, events &amp; navigation</h2>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button to="/contact" tone="mustard" iconRight="arrow">
-              Contact &amp; Venue
+            <Button to="/sports" tone="mustard" iconRight="arrow">
+              Sports, Culturals &amp; Creo
             </Button>
             <Button to="/map" tone="crimson" icon="map">
-              Open Ground Map
+              Open 152-Stall Map
             </Button>
           </div>
         </div>
