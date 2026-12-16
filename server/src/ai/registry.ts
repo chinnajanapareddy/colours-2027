@@ -243,8 +243,10 @@ export class AIProviderRegistry {
 
         if (status === 429 || status === 503) {
           candidate.rateLimits += 1;
-          candidate.cooldownUntil = Date.now() + this.cooldownMs;
-        } else if (status === 401 || status === 403) {
+          if (candidates.length > 1) {
+            candidate.cooldownUntil = Date.now() + this.cooldownMs;
+          }
+        } else if ((status === 401 || status === 403) && candidates.length > 1) {
           candidate.cooldownUntil = Date.now() + this.cooldownMs * 5;
         }
 
