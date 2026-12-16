@@ -114,4 +114,14 @@ describe("AIProviderRegistry", () => {
     );
     expect(customReg.listHealth().find((p) => p.id === "xai")?.defaultModel).toBe("grok-3-mini");
   });
+
+  it("supports configurable GEMINI_MODEL override and defaults gemini to gemini-2.5-flash-lite", () => {
+    const defaultReg = new AIProviderRegistry(loadEnv({ NODE_ENV: "test", GEMINI_API_KEY: "test-key" }));
+    expect(defaultReg.listHealth().find((p) => p.id === "gemini")?.defaultModel).toBe("gemini-2.5-flash-lite");
+
+    const customReg = new AIProviderRegistry(
+      loadEnv({ NODE_ENV: "test", GEMINI_API_KEY: "test-key", GEMINI_MODEL: "gemini-2.5-flash" }),
+    );
+    expect(customReg.listHealth().find((p) => p.id === "gemini")?.defaultModel).toBe("gemini-2.5-flash");
+  });
 });

@@ -13,7 +13,7 @@ export const BUILTIN_PROVIDERS: ProviderDefinition[] = [
     protocol: "gemini",
     envKey: "GEMINI_API_KEY",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-2.5-flash-lite",
     capabilities: ["chat", "reasoning", "structured_json", "fast", "vision"],
     priority: 10,
   },

@@ -65,10 +65,13 @@ export class AIProviderRegistry {
 
     for (const def of BUILTIN_PROVIDERS) {
       const rawKey = envSource[def.envKey as keyof Env] as string | undefined;
-      const resolvedDef =
-        def.id === "xai" && envSource.XAI_MODEL?.trim()
-          ? { ...def, defaultModel: envSource.XAI_MODEL.trim() }
-          : def;
+      const modelOverride =
+        def.id === "gemini"
+          ? envSource.GEMINI_MODEL?.trim()
+          : def.id === "xai"
+            ? envSource.XAI_MODEL?.trim()
+            : undefined;
+      const resolvedDef = modelOverride ? { ...def, defaultModel: modelOverride } : def;
       this.registerProvider(resolvedDef, splitKeys(rawKey));
     }
 
