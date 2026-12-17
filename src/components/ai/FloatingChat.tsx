@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { stallById } from "@/data";
 import { Link, useLocation } from "@/lib/router";
 import { usePWA } from "@/lib/pwa";
@@ -90,11 +91,16 @@ export function FloatingChat() {
 
   return (
     <div className="fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom))] right-3 z-40 sm:right-4 lg:bottom-5 lg:right-5">
-      {open && (
-        <section
-          aria-label="COLOURS AI Assistant"
-          className="animate-pop glass-white mb-2.5 flex max-h-[70dvh] w-[calc(100vw-1.5rem)] max-w-[338px] flex-col overflow-hidden rounded-3xl sm:max-w-[365px]"
-        >
+      <AnimatePresence>
+        {open && (
+          <motion.section
+            initial={{ opacity: 0, scale: 0.9, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.92, y: 12 }}
+            transition={{ type: "spring", stiffness: 360, damping: 28 }}
+            aria-label="COLOURS AI Assistant"
+            className="glass-white mb-2.5 flex max-h-[70dvh] w-[calc(100vw-1.5rem)] max-w-[338px] origin-bottom-right flex-col overflow-hidden rounded-3xl sm:max-w-[365px]"
+          >
           {/* Compact Liquid Glass Header */}
           <header className="glass-dark flex items-center justify-between gap-2 px-3.5 py-2.5 text-white">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -243,19 +249,22 @@ export function FloatingChat() {
               <Icon name="send" size={14} />
             </button>
           </form>
-        </section>
-      )}
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {/* Compact Liquid Glass Floating Chatbot Orb */}
-      <button
+      <motion.button
         type="button"
+        whileHover={{ scale: 1.08 }}
+        whileTap={{ scale: 0.9 }}
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Close AI chat" : "Open AI chat"}
         aria-expanded={open}
-        className="tap ml-auto grid size-11 place-items-center rounded-full border border-white/50 bg-gradient-to-br from-[#F0449B] via-[#E94336] to-[#FF8A25] text-white shadow-[0_14px_30px_-8px_rgba(240,68,155,0.65)] backdrop-blur-md transition duration-200 hover:scale-105"
+        className="ml-auto grid size-11 place-items-center rounded-full border border-white/50 bg-gradient-to-br from-[#F0449B] via-[#E94336] to-[#FF8A25] text-white shadow-[0_14px_30px_-8px_rgba(240,68,155,0.65)] backdrop-blur-md sm:size-12"
       >
         <Icon name={open ? "close" : "sparkle"} size={18} />
-      </button>
+      </motion.button>
     </div>
   );
 }

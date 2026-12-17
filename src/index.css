@@ -242,7 +242,23 @@
   }
 
   .tap {
-    @apply transition-all duration-200 active:scale-[0.96];
+    @apply transition-all duration-200 active:scale-[0.95];
+  }
+  .btn-sweep {
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-sweep::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.34) 50%, transparent 75%);
+    transform: translateX(-130%);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .btn-sweep:hover::after {
+    transform: translateX(130%);
   }
   .lift {
     @apply transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-16px_rgba(101,21,45,0.26)];

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { motion, useScroll, useTransform } from "framer-motion";
 import hero from "@/assets/hero.jpg";
 import biryani from "@/assets/food/biryani.jpg";
 import pizza from "@/assets/food/pizza.jpg";
@@ -10,14 +11,17 @@ import adityaLogo from "@/assets/aditya-logo.png";
 import { categories, menuItems, offers, rupee, stallById, stalls } from "@/data";
 import { Link, navigate } from "@/lib/router";
 import { AGENTS, aiConnected } from "@/services/agents";
-import { CategoryTile, OfferCard, StallCard, addDishToPlan } from "@/components/cards";
+import { CategoryTile, FavouriteButton, OfferCard, StallCard, addDishToPlan } from "@/components/cards";
 import { Icon } from "@/components/ui/Icon";
-import { BrushDivider, Button, SampleNotice, SectionHeading } from "@/components/ui/primitives";
+import { AnimatedCounter, Reveal } from "@/components/ui/glass";
+import { BrushDivider, Button, DietMark, SampleNotice, SectionHeading } from "@/components/ui/primitives";
 import { InstallAppButton } from "@/components/pwa/PWAUI";
 import { cn } from "@/utils/cn";
 
 function Hero({ isDesktop }: { isDesktop: boolean }) {
   const [q, setQ] = useState("");
+  const { scrollY } = useScroll();
+  const parallaxY = useTransform(scrollY, [0, 600], [0, 44]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     navigate(q.trim() ? `/stalls?q=${encodeURIComponent(q.trim())}` : "/stalls");
@@ -26,8 +30,8 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
   const videoSrc = isDesktop ? "/media/welcome-web.mp4" : "/media/welcome-mobile.mp4";
 
   return (
-    <section className="relative isolate overflow-hidden bg-[#1A0E0B] text-white">
-      <video
+    <section className="relative isolate overflow-hidden bg-[#17151B] text-white">
+      <motion.video
         key={videoSrc}
         src={videoSrc}
         poster={hero}
@@ -37,39 +41,50 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
         playsInline
         preload="metadata"
         aria-hidden="true"
+        style={{ y: parallaxY }}
         onEnded={(e) => {
           e.currentTarget.currentTime = 0;
           void e.currentTarget.play().catch(() => {});
         }}
-        className="pointer-events-none absolute inset-0 -z-20 size-full object-cover brightness-95 saturate-110"
+        className="pointer-events-none absolute -top-6 inset-x-0 bottom-0 -z-20 size-full scale-[1.06] object-cover brightness-95 saturate-115"
       />
       {/* Subtle dark gradient only where needed for crisp text legibility */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-[#1A0E0B]/80 via-[#1A0E0B]/45 to-black/15"
+        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-[#17151B]/85 via-[#17151B]/45 to-black/15"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#1A0E0B]/70 via-transparent to-black/30"
+        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#17151B]/75 via-transparent to-black/30"
       />
 
       <div className="wrap relative grid items-center gap-8 pb-12 pt-7 sm:gap-10 sm:pb-16 sm:pt-12 lg:grid-cols-[1.08fr_0.92fr]">
-        <div className="min-w-0 animate-rise">
-          <div className="mb-3.5 flex flex-wrap items-center gap-2.5 sm:mb-4 sm:gap-3">
-            <img src={adityaLogo} alt="Aditya University" className="h-8 w-auto object-contain sm:h-10" />
-            <span className="h-4 w-px bg-white/30 sm:h-5" />
-            <p className="font-serif-accent text-xs italic text-[#FFF6DE]/95 sm:text-base">
-              January 7–9, 2027 · Surampalem
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="min-w-0"
+        >
+          <div className="mb-3.5 inline-flex flex-wrap items-center gap-2.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 backdrop-blur-md sm:mb-4 sm:gap-3">
+            <img src={adityaLogo} alt="Aditya University" className="h-6 w-auto object-contain sm:h-7" />
+            <span className="h-3.5 w-px bg-white/30 sm:h-4" />
+            <p className="text-[11px] font-bold tracking-wide text-[#FFF8E9]/95 sm:text-xs">
+              Jan 7–9, 2027 · Surampalem
             </p>
           </div>
 
-          <h1 className="display-bold text-[2.1rem] leading-[0.96] min-[390px]:text-[2.45rem] sm:text-5xl lg:text-[4rem]">
-            <span className="block text-[#F5B82E] drop-shadow-sm">TASTE THE FESTIVAL.</span>
-            <span className="mt-1 block text-white drop-shadow-sm">FEEL THE FLAVOUR.</span>
+          <h1 className="display-bold text-[2.2rem] leading-[0.95] min-[390px]:text-[2.6rem] sm:text-5xl lg:text-[4.1rem]">
+            <span className="block text-white drop-shadow-sm">TASTE THE</span>
+            <span className="block bg-gradient-to-r from-[#FFC928] via-[#FF8A25] to-[#F0449B] bg-clip-text text-transparent drop-shadow-sm">
+              FESTIVAL.
+            </span>
+            <span className="mt-1.5 block text-xl tracking-wide text-white/90 sm:text-3xl">
+              FEEL THE FLAVOUR.
+            </span>
           </h1>
 
-          <p className="mt-3.5 max-w-lg text-sm leading-relaxed text-[#FFF6DE]/90 sm:mt-4 sm:text-base">
-            Three days. Endless flavours. One unforgettable food festival across {stalls.length}+ vibrant street food kitchens at Aditya University.
+          <p className="mt-3.5 max-w-lg text-sm leading-relaxed text-[#FFF8E9]/90 sm:mt-4 sm:text-base">
+            Three days. <span className="font-bold text-[#FFC928]">{stalls.length} vibrant food &amp; game stalls</span>, live events and campus energy at Aditya University.
           </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-6 sm:gap-3">
@@ -82,26 +97,33 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
             <InstallAppButton variant="hero" />
           </div>
 
-          <form onSubmit={submit} role="search" className="glass-white mt-5 flex max-w-md items-center gap-2 rounded-full p-1.5 sm:mt-6">
+          <form onSubmit={submit} role="search" className="glass-dark mt-5 flex max-w-md items-center gap-2 rounded-full p-1.5 sm:mt-6">
             <label className="sr-only" htmlFor="home-q">
               Search dishes and stalls
             </label>
-            <Icon name="search" size={16} className="ml-3 shrink-0 text-[#6F687A]" />
+            <Icon name="search" size={16} className="ml-3 shrink-0 text-[#FFC928]" />
             <input
               id="home-q"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search pizza, biryani, momos, chai…"
-              className="min-h-9 min-w-0 flex-1 bg-transparent px-1.5 text-sm font-medium text-[#17151B] placeholder:text-[#6F687A]/75 focus:outline-none sm:min-h-10"
+              placeholder="Search pizza, biryani, momos…"
+              className="min-h-9 min-w-0 flex-1 bg-transparent px-1.5 text-sm font-medium text-white placeholder:text-[#FFF8E9]/65 focus:outline-none sm:min-h-10"
             />
+            <Link
+              to="/stalls"
+              aria-label="Open category filters"
+              className="tap grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#F0449B] to-[#E94336] text-white shadow-sm"
+            >
+              <Icon name="sliders" size={15} />
+            </Link>
             <button
               type="submit"
-              className="tap shrink-0 rounded-full bg-gradient-to-r from-[#E94336] to-[#F0449B] px-4 py-2 text-xs font-bold uppercase tracking-wide text-white shadow-sm transition hover:brightness-110 sm:px-5"
+              className="tap shrink-0 rounded-full bg-[#FFC928] px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-[#17151B] shadow-sm transition hover:bg-[#ffd44d]"
             >
               Find
             </button>
           </form>
-        </div>
+        </motion.div>
 
         {/* Rich Multi-Food Composition */}
         <div className="relative mx-auto w-full max-w-[26rem] sm:max-w-[30rem] lg:max-w-none">
@@ -139,6 +161,7 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
 }
 
 function FoodShowcaseBand() {
+  const trending = menuItems.filter((m) => m.popular).slice(0, 6);
   const showcase = [
     { img: pizza, title: "Wood-Fired Pizza", tag: "Stone Oven", to: "/stalls?cat=fast-food" },
     { img: biryani, title: "Copper Handi Biryani", tag: "Slow Dum", to: "/stalls?cat=biryani" },
@@ -146,18 +169,117 @@ function FoodShowcaseBand() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#FFF6DE] py-12 text-[#241A16] sm:py-18" aria-labelledby="showcase-h">
-      <div className="wrap text-center">
-        <p className="eyebrow text-[#D94332]">Fresh from the live counters</p>
-        <h2 id="showcase-h" className="display-bold mt-1 text-3xl text-[#241A16] sm:text-5xl">
-          FRESH, HOT &amp; <span className="text-[#9E2424]">UNFORGETTABLE</span>
-        </h2>
-        <p className="mx-auto mt-3 max-w-xl text-sm text-[#78665A] sm:text-base">
-          Hand-stretched wood-fired pizzas, copper-handi dum biryanis, sizzling street chaat and kulhad chai cooked fresh all evening.
-        </p>
-        <Button to="/stalls?view=dishes" tone="tomato" size="md" className="mt-6" iconRight="arrow">
-          Explore Full Menu
-        </Button>
+    <section className="relative overflow-hidden bg-[#FFF8E9] py-10 text-[#17151B] sm:py-16" aria-labelledby="showcase-h">
+      <div className="wrap">
+        {/* Animated Festival Statistics Counters */}
+        <Reveal>
+          <div className="glass-white mb-10 grid grid-cols-2 gap-3 rounded-3xl p-4 sm:grid-cols-4 sm:p-5">
+            <div className="rounded-2xl bg-[#FFF8E9] p-3 text-center">
+              <div className="font-display text-2xl text-[#65152D] sm:text-3xl">
+                <AnimatedCounter value={stalls.length} />
+              </div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#6F687A]">Total Stall Slots</div>
+            </div>
+            <div className="rounded-2xl bg-[#FFF8E9] p-3 text-center">
+              <div className="font-display text-2xl text-[#FF8A25] sm:text-3xl">
+                <AnimatedCounter value={45} />
+              </div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#6F687A]">Food Categories</div>
+            </div>
+            <div className="rounded-2xl bg-[#FFF8E9] p-3 text-center">
+              <div className="font-display text-2xl text-[#4263EB] sm:text-3xl">
+                <AnimatedCounter value={25} />
+              </div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#6F687A]">Game Arenas</div>
+            </div>
+            <div className="rounded-2xl bg-[#FFF8E9] p-3 text-center">
+              <div className="font-display text-2xl text-[#F0449B] sm:text-3xl">
+                <AnimatedCounter value={50000} suffix="+" />
+              </div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#6F687A]">Expected Aspirants</div>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Trending Now Carousel inspired by vibrant Gen-Z Food Strip */}
+        <Reveal delayMs={60}>
+          <div className="mb-12">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#FF8A25] to-[#E94336] text-white shadow-sm">
+                  <Icon name="flame" size={16} />
+                </span>
+                <h2 className="display-bold text-2xl text-[#17151B] sm:text-3xl">
+                  TRENDING <span className="text-[#E94336]">NOW</span>
+                </h2>
+              </div>
+              <Button to="/stalls?view=dishes" tone="white" size="sm" iconRight="arrow">
+                View All
+              </Button>
+            </div>
+            <div className="-mx-4 flex gap-3.5 overflow-x-auto px-4 pb-2 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+              {trending.map((dish, idx) => {
+                const st = stallById(dish.stallId);
+                if (!st) return null;
+                const photo = dish.image || st.image || biryani;
+                return (
+                  <motion.div
+                    key={dish.id}
+                    initial={{ opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ delay: idx * 0.04, duration: 0.35 }}
+                    className="group lift relative w-[12.5rem] shrink-0 overflow-hidden rounded-3xl bg-[#17151B] text-white shadow-lg sm:w-auto"
+                  >
+                    <Link to={`/stalls/${st.id}`} className="block aspect-[4/3] overflow-hidden">
+                      <img
+                        src={photo}
+                        alt={dish.name}
+                        loading="lazy"
+                        className="size-full object-cover transition-transform duration-500 group-hover:scale-108"
+                      />
+                    </Link>
+                    <span className="absolute left-2.5 top-2.5 rounded-full bg-gradient-to-r from-[#E94336] to-[#F0449B] px-2 py-0.5 text-[10px] font-extrabold text-white shadow">
+                      Trending
+                    </span>
+                    <FavouriteButton id={`dish:${dish.id}`} label={dish.name} className="absolute right-2.5 top-2.5 !size-7" />
+                    <div className="p-3">
+                      <Link to={`/stalls/${st.id}`} className="block truncate text-xs font-extrabold text-white hover:text-[#FFC928]">
+                        {dish.name}
+                      </Link>
+                      <p className="mt-0.5 truncate text-[10px] text-[#FFF8E9]/70">{st.name}</p>
+                      <div className="mt-2 flex items-center justify-between gap-1.5">
+                        <span className="text-sm font-black text-[#FFC928]">{rupee(dish.price)}</span>
+                        <DietMark diet={dish.diet} />
+                        <button
+                          type="button"
+                          onClick={() => addDishToPlan(dish)}
+                          aria-label={`Add ${dish.name} to plan`}
+                          className="tap grid size-7 place-items-center rounded-full bg-white/15 text-white hover:bg-[#FFC928] hover:text-[#17151B]"
+                        >
+                          <Icon name="plus" size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </Reveal>
+
+        <div className="text-center">
+          <p className="eyebrow text-[#E94336]">Fresh from the live counters</p>
+          <h2 id="showcase-h" className="display-bold mt-1 text-3xl text-[#17151B] sm:text-5xl">
+            FRESH, HOT &amp; <span className="text-[#65152D]">UNFORGETTABLE</span>
+          </h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm text-[#6F687A] sm:text-base">
+            Hand-stretched wood-fired pizzas, copper-handi dum biryanis, sizzling street chaat and kulhad chai cooked fresh all evening.
+          </p>
+          <Button to="/stalls?view=dishes" tone="tomato" size="md" className="mt-6" iconRight="arrow">
+            Explore Full Menu
+          </Button>
+        </div>
       </div>
 
       {/* Vibrant Orange Brush Splash Band (Matches Middle of Reference) */}

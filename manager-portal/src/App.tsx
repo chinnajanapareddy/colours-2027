@@ -429,7 +429,7 @@ function StallProfileCard({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-xl bg-stone-950 px-4 py-2 text-xs font-extrabold text-white hover:bg-stone-800 disabled:opacity-60"
+          className="rounded-xl bg-stone-950 px-4 py-2 text-xs font-extrabold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-stone-800 active:scale-95 disabled:opacity-60"
         >
           Save Stall Profile
         </button>
@@ -540,7 +540,7 @@ function MenuCard({
           <button
             type="submit"
             disabled={busy || uploading}
-            className="rounded-xl bg-lime-300 px-4 py-2 text-xs font-extrabold text-stone-950 hover:bg-lime-200 disabled:opacity-60"
+            className="rounded-xl bg-lime-300 px-4 py-2 text-xs font-extrabold text-stone-950 transition-all duration-200 hover:-translate-y-0.5 hover:bg-lime-200 active:scale-95 disabled:opacity-60"
           >
             + Add Dish
           </button>

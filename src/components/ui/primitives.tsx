@@ -76,9 +76,9 @@ export function Button({
   ...rest
 }: BtnProps) {
   const cls = cn(
-    "tap inline-flex select-none items-center justify-center gap-2 rounded-xl font-bold leading-none whitespace-nowrap transition-all duration-200",
+    "tap btn-sweep group inline-flex select-none items-center justify-center gap-2 rounded-full font-bold leading-none whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5",
     "disabled:cursor-not-allowed disabled:opacity-50",
-    shadow !== "none" && "shadow-[0_10px_24px_-8px_rgba(100,25,25,0.38)]",
+    shadow !== "none" && "shadow-[0_10px_24px_-8px_rgba(101,21,45,0.42)] hover:shadow-[0_16px_30px_-8px_rgba(240,68,155,0.45)]",
     size === "sm" && "min-h-10 px-4 text-xs uppercase tracking-wide",
     size === "md" && "min-h-11 px-5 text-sm",
     size === "lg" && "min-h-12 px-7 text-[0.95rem]",

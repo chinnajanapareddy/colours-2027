@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
+import { favouritesStore, useFavourites } from "@/lib/favourites";
 import {
   CATEGORY_COLOURS,
   categories,
@@ -172,10 +174,13 @@ export function DishCard({ item, delay = 0 }: { item: MenuItem; delay?: number }
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[#F28C28]">
+          <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[#FF8A25]">
             {item.section}
           </span>
-          <DataTag />
+          <div className="flex items-center gap-1.5">
+            <FavouriteButton id={`dish:${item.id}`} label={item.name} />
+            <DataTag />
+          </div>
         </div>
 
         <div className="flex items-start justify-between gap-3">
@@ -233,12 +238,13 @@ export function OfferCard({ offer, delay = 0 }: { offer: Offer; delay?: number }
   if (!stall) return null;
   const pct = discountPct(offer);
   return (
-    <article style={{ animationDelay: `${delay}ms` }} className="card-fest lift animate-rise relative flex overflow-hidden sm:flex-col">
-      <div className="relative w-[38%] shrink-0 bg-[#641919] sm:aspect-[16/9] sm:w-auto">
-        <img src={offer.image} alt={offer.title} loading="lazy" decoding="async" className="size-full object-cover" />
-        <span className="absolute left-3 top-3 rounded-full bg-[#F5B82E] px-3 py-1 text-xs font-extrabold text-[#241A16] shadow-md">
+    <article style={{ animationDelay: `${delay}ms` }} className="card-fest lift animate-rise group relative flex overflow-hidden sm:flex-col">
+      <div className="relative w-[38%] shrink-0 overflow-hidden bg-[#65152D] sm:aspect-[16/9] sm:w-auto">
+        <img src={offer.image} alt={offer.title} loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-700 group-hover:scale-105" />
+        <span className="absolute left-3 top-3 rounded-full bg-[#FFC928] px-3 py-1 text-xs font-extrabold text-[#17151B] shadow-md">
           {pct}% OFF
         </span>
+        <FavouriteButton id={`offer:${offer.id}`} label={offer.title} className="absolute right-2.5 top-2.5" />
       </div>
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <span className="self-start rounded-full bg-[#F28C28]/15 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-wider text-[#D94332]">
@@ -302,6 +308,46 @@ export function CategoryTile({ category, index = 0, size = "md" }: { category: C
         {size === "lg" && <span className="mt-1 block text-xs text-[#FFF6DE]/85">{category.blurb}</span>}
       </span>
     </Link>
+  );
+}
+
+export function FavouriteButton({
+  id,
+  label,
+  className,
+}: {
+  id: string;
+  label: string;
+  className?: string;
+}) {
+  const favs = useFavourites();
+  const loved = favs.includes(id);
+
+  return (
+    <motion.button
+      type="button"
+      aria-label={loved ? `Remove ${label} from favourites` : `Save ${label} to favourites`}
+      aria-pressed={loved}
+      whileTap={{ scale: 0.85 }}
+      animate={{ scale: loved ? [1, 1.35, 0.92, 1] : 1 }}
+      transition={{ duration: 0.3 }}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        favouritesStore.toggle(id, label);
+      }}
+      className={cn(
+        "grid size-8 place-items-center rounded-full border backdrop-blur-md transition",
+        loved
+          ? "border-[#F0449B] bg-[#F0449B] text-white shadow-[0_6px_14px_-4px_rgba(240,68,155,0.7)]"
+          : "border-white/50 bg-[#17151B]/55 text-white hover:bg-[#17151B]/80",
+        className,
+      )}
+    >
+      <svg viewBox="0 0 24 24" className="size-4" fill={loved ? "currentColor" : "none"} stroke="currentColor" strokeWidth={2.2}>
+        <path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </motion.button>
   );
 }
 

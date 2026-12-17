@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   CATEGORY_COLOURS,
   festival,
@@ -571,28 +573,38 @@ export default function MapPage() {
         )}
       </div>
 
-      {/* Mobile Liquid Glass Bottom Sheet for Selected Stall */}
-      {selectedStall && mobileSheetOpen && (
-        <div className="fixed inset-x-0 bottom-0 z-[95] lg:hidden">
-          <div
-            className="animate-sheet mx-auto max-h-[75dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#F0449B] bg-white/95 p-4 pb-8 shadow-[0_-18px_48px_rgba(23,21,27,0.34)] backdrop-blur-2xl"
-          >
-            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300" />
-            <StallDetailCard
-              stall={selectedStall}
-              slot={selectedSlot}
-              boundaryLabel={
-                selectedSlot ? aerialMap.get(selectedSlot.id)?.side ?? selectedSlot.side : "perimeter"
-              }
-              routeOn={routeOn}
-              steps={routeResult?.steps ?? null}
-              onToggleRoute={() => setRouteOn((v) => !v)}
-              onFocus={() => selectedSlot && mapRef.current?.focusSlot(selectedSlot, 2.5)}
-              onClose={() => selectStall(null, false)}
-            />
-          </div>
-        </div>
-      )}
+      {/* Mobile Liquid Glass Bottom Sheet for Selected Stall (Portaled to document.body so parent animations never trap fixed positioning) */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {selectedStall && mobileSheetOpen && (
+              <div className="fixed inset-x-0 bottom-0 z-[95] lg:hidden">
+                <motion.div
+                  initial={{ y: "100%", opacity: 0.7 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: "100%", opacity: 0.7 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 32 }}
+                  className="mx-auto max-h-[75dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#F0449B] bg-white/95 p-4 pb-24 shadow-[0_-18px_48px_rgba(23,21,27,0.34)] backdrop-blur-2xl"
+                >
+                  <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300" />
+                  <StallDetailCard
+                    stall={selectedStall}
+                    slot={selectedSlot}
+                    boundaryLabel={
+                      selectedSlot ? aerialMap.get(selectedSlot.id)?.side ?? selectedSlot.side : "perimeter"
+                    }
+                    routeOn={routeOn}
+                    steps={routeResult?.steps ?? null}
+                    onToggleRoute={() => setRouteOn((v) => !v)}
+                    onFocus={() => selectedSlot && mapRef.current?.focusSlot(selectedSlot, 2.5)}
+                    onClose={() => selectStall(null, false)}
+                  />
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { animate, motion, useInView } from "framer-motion";
 import { cn } from "@/utils/cn";
 
 type GlassVariant = "light" | "white" | "dark" | "burgundy" | "chip";
@@ -37,8 +38,7 @@ export function TypingDots({ className }: { className?: string }) {
 }
 
 /**
- * Lightweight GPU-accelerated scroll reveal using IntersectionObserver.
- * Falls back immediately to visible when reduced motion is enabled.
+ * Framer Motion scroll-triggered reveal animation (respects prefers-reduced-motion via MotionConfig).
  */
 export function Reveal({
   children,
@@ -49,43 +49,89 @@ export function Reveal({
   delayMs?: number;
   className?: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  });
-
-  useEffect(() => {
-    if (shown) return;
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
-      setShown(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setShown(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.08, rootMargin: "40px 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [shown]);
-
   return (
-    <div
-      ref={ref}
-      style={{ transitionDelay: shown ? `${delayMs}ms` : "0ms" }}
-      className={cn(
-        "transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
-        shown ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
-        className,
-      )}
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{ duration: 0.45, delay: delayMs / 1000, ease: [0.22, 1, 0.36, 1] }}
+      className={className}
     >
       {children}
-    </div>
+    </motion.div>
+  );
+}
+
+/**
+ * Smooth viewport-triggered numeric counter using Framer Motion.
+ */
+export function AnimatedCounter({
+  value,
+  suffix = "",
+  duration = 1.1,
+}: {
+  value: number;
+  suffix?: string;
+  duration?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, amount: 0.3 });
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    if (!inView) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(value);
+      return;
+    }
+    const ctrl = animate(0, value, {
+      duration,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (latest) => setDisplay(Math.round(latest)),
+    });
+    return () => ctrl.stop();
+  }, [inView, value, duration]);
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {display.toLocaleString("en-IN")}
+      {suffix}
+    </span>
+  );
+}
+
+/**
+ * Morphing 3-bar hamburger icon that smoothly transforms into an X close icon.
+ */
+export function HamburgerMorph({ open, className }: { open: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={cn("size-5", className)} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
+      <motion.line
+        x1="4"
+        x2="20"
+        initial={false}
+        animate={open ? { y1: 12, y2: 12, rotate: 45 } : { y1: 6.5, y2: 6.5, rotate: 0 }}
+        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        style={{ transformOrigin: "12px 12px" }}
+      />
+      <motion.line
+        x1="4"
+        x2="20"
+        y1="12"
+        y2="12"
+        initial={false}
+        animate={open ? { opacity: 0, scaleX: 0 } : { opacity: 1, scaleX: 1 }}
+        transition={{ duration: 0.16 }}
+        style={{ transformOrigin: "12px 12px" }}
+      />
+      <motion.line
+        x1="4"
+        x2="20"
+        initial={false}
+        animate={open ? { y1: 12, y2: 12, rotate: -45 } : { y1: 17.5, y2: 17.5, rotate: 0 }}
+        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        style={{ transformOrigin: "12px 12px" }}
+      />
+    </svg>
   );
 }
