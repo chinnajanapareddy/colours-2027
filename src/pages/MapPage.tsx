@@ -575,7 +575,7 @@ export default function MapPage() {
       {selectedStall && mobileSheetOpen && (
         <div className="fixed inset-x-0 bottom-0 z-[95] lg:hidden">
           <div
-            className="animate-sheet glass-white mx-auto max-h-[75dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#F0449B] p-4 pb-8"
+            className="animate-sheet mx-auto max-h-[75dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#F0449B] bg-white/95 p-4 pb-8 shadow-[0_-18px_48px_rgba(23,21,27,0.34)] backdrop-blur-2xl"
           >
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300" />
             <StallDetailCard
