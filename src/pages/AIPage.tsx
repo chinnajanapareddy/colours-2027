@@ -175,7 +175,7 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
     <div className="grid gap-5 pb-6 lg:grid-cols-[1fr_22rem]">
       <section
         aria-label={`${agent.name} conversation`}
-        className="flex h-[calc(100dvh-19rem)] min-h-[20rem] flex-col overflow-hidden rounded-2xl border border-[#241A16]/12 bg-white shadow-sm lg:h-[34rem]"
+        className="glass-white flex h-[calc(100dvh-23.5rem)] min-h-[16rem] flex-col overflow-hidden rounded-3xl lg:h-[34rem]"
       >
         <header className="flex items-center gap-2.5 bg-[#241A16] px-4 py-2.5 text-white">
           <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", agent.colour, agent.text)}>

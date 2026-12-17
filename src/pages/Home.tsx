@@ -112,7 +112,7 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
               className="aspect-[16/10] w-full object-cover sm:aspect-[16/11]"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-4 sm:gap-3">
+            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-20 sm:gap-3">
               <div className="glass-dark rounded-2xl px-3.5 py-2">
                 <p className="text-[0.6rem] font-bold uppercase tracking-wider text-[#FFC928] sm:text-[0.65rem]">Live Street Kitchens</p>
                 <p className="font-display text-sm uppercase text-white sm:text-lg">{stalls.length} Stalls · {offers.length} Combos</p>
@@ -123,17 +123,17 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
             </div>
           </div>
 
-          {/* Floating companion food circles */}
-          <div className="animate-float absolute -bottom-5 -left-2 hidden size-22 overflow-hidden rounded-full border-4 border-[#FFF6DE] shadow-xl md:block lg:size-26">
+          {/* Floating companion food circles positioned clear of card text */}
+          <div className="animate-float absolute -left-4 -top-5 hidden size-20 overflow-hidden rounded-full border-4 border-[#FFF8E9] shadow-xl md:block lg:size-22">
             <img src={biryani} alt="Dum biryani" className="size-full object-cover" />
           </div>
-          <div className="animate-float absolute -right-2 -top-4 hidden size-20 overflow-hidden rounded-full border-4 border-[#F5B82E] shadow-xl md:block lg:size-22" style={{ animationDelay: "1.4s" }}>
+          <div className="animate-float absolute -bottom-5 -right-3 hidden size-20 overflow-hidden rounded-full border-4 border-[#FFC928] shadow-xl md:block lg:size-22" style={{ animationDelay: "1.4s" }}>
             <img src={momos} alt="Steamed momos" className="size-full object-cover" />
           </div>
         </div>
       </div>
 
-      <BrushDivider fill="#FFF6DE" className="-mt-4" />
+      <BrushDivider fill="#FFF8E9" className="-mt-4" />
     </section>
   );
 }

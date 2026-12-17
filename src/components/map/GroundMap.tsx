@@ -49,7 +49,9 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
   ref,
 ) {
   const [view, setView] = useState<View>(FULL);
-  const [showLegend, setShowLegend] = useState(true);
+  const [showLegend, setShowLegend] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 640 : true,
+  );
   const viewRef = useRef(view);
   viewRef.current = view;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -446,8 +448,8 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
           )}
         </div>
 
-        {/* Bottom-left live zoom badge */}
-        <p className="glass-dark pointer-events-none absolute bottom-2.5 left-2.5 rounded-full px-3 py-1 text-[9.5px] font-bold uppercase tracking-wider text-[#FFF8E9] sm:bottom-3 sm:left-3 sm:text-[10px]">
+        {/* Bottom-left live zoom badge (clear of left controls on mobile) */}
+        <p className="glass-dark pointer-events-none absolute bottom-2.5 left-14 rounded-full px-3 py-1 text-[9.5px] font-bold uppercase tracking-wider text-[#FFF8E9] sm:bottom-3 sm:left-3 sm:text-[10px]">
           {view.z > 1.05 ? `${view.z.toFixed(1)}× · ` : ""}152 Stalls · Drag / Pinch / Tap
         </p>
       </div>

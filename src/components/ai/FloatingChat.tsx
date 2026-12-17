@@ -18,6 +18,19 @@ let nextId = 1;
 
 const COMPACT_AGENTS = AGENTS.filter((a) => a.id !== "dayplan");
 
+function formatRichText(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={i} className="font-bold text-[#65152D]">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function FloatingChat() {
   const { path } = useLocation();
   const { online } = usePWA();
@@ -178,7 +191,7 @@ export function FloatingChat() {
                       : "border-white/85 bg-white/90",
                   )}
                 >
-                  <p className="whitespace-pre-wrap">{m.text}</p>
+                  <p className="whitespace-pre-wrap">{formatRichText(m.text)}</p>
                   {m.stallIds && m.stallIds.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {m.stallIds.map((id) => {
