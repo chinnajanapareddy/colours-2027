@@ -104,10 +104,10 @@ function Header() {
       </a>
 
       {/* Floating Liquid Glass Pill Header (zero full-width burgundy rectangle, zero install button) */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-2.5 pt-2.5 sm:px-5 sm:pt-3">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-2 pt-2 sm:px-5 sm:pt-3">
         <div
           className={cn(
-            "pointer-events-auto relative mx-auto flex h-13 max-w-7xl items-center justify-between gap-2 overflow-hidden rounded-full border px-3 transition-all duration-300 sm:h-14 sm:px-4 lg:h-[3.75rem] lg:px-5",
+            "pointer-events-auto relative mx-auto flex h-12 max-w-7xl items-center justify-between gap-1.5 overflow-hidden rounded-full border px-2.5 transition-all duration-300 min-[390px]:h-13 min-[390px]:gap-2 min-[390px]:px-3 sm:h-14 sm:px-4 lg:h-[3.75rem] lg:px-5",
             scrolled
               ? "border-white/22 bg-[#0A0B14]/88 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_18px_46px_-12px_rgba(0,0,0,0.75)]"
               : "border-white/18 bg-[#0E0E1A]/68 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_14px_36px_-12px_rgba(0,0,0,0.55)]",
@@ -128,14 +128,14 @@ function Header() {
           />
 
           {/* LEFT: Aditya University official logo + thin vertical separator + COLOURS '27 */}
-          <Link to="/" aria-label="COLOURS 2027 home" className="tap relative z-10 flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <Link to="/" aria-label="COLOURS 2027 home" className="tap relative z-10 flex shrink-0 items-center gap-1.5 min-[390px]:gap-2 sm:gap-2.5">
             <img
               src={adityaLogo}
               alt="Aditya University"
-              className="h-7 w-auto object-contain drop-shadow-sm sm:h-8"
+              className="h-5.5 w-auto object-contain drop-shadow-sm min-[390px]:h-7 sm:h-8"
             />
-            <span aria-hidden="true" className="h-5 w-px bg-white/25" />
-            <span className="font-display text-sm uppercase italic tracking-wide text-white sm:text-base">
+            <span aria-hidden="true" className="h-4 w-px bg-white/25 min-[390px]:h-5" />
+            <span className="font-display text-[13px] uppercase italic tracking-wide text-white min-[390px]:text-sm sm:text-base">
               COLOURS <span className="text-[#FFC928]">&apos;27</span>
             </span>
           </Link>
@@ -168,7 +168,7 @@ function Header() {
           </nav>
 
           {/* RIGHT: Animated Search button + Notifications button + Animated Hamburger (mobile) */}
-          <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="relative z-10 flex shrink-0 items-center gap-1 min-[390px]:gap-1.5 sm:gap-2">
             <motion.button
               type="button"
               whileTap={{ scale: 0.9 }}
@@ -180,13 +180,13 @@ function Header() {
               aria-label="Search stalls, dishes and games"
               aria-expanded={searchOpen}
               className={cn(
-                "grid size-8.5 place-items-center rounded-full border transition sm:size-9",
+                "grid size-7.5 place-items-center rounded-full border transition min-[390px]:size-8.5 sm:size-9",
                 searchOpen
                   ? "border-[#FFC928] bg-[#FFC928] text-[#17151B]"
                   : "border-white/18 bg-white/10 text-white hover:bg-white/20",
               )}
             >
-              <Icon name={searchOpen ? "close" : "search"} size={15} />
+              <Icon name={searchOpen ? "close" : "search"} size={14} />
             </motion.button>
 
             <motion.button
@@ -200,13 +200,13 @@ function Header() {
               aria-label="Festival announcements and offers"
               aria-expanded={notifOpen}
               className={cn(
-                "relative grid size-8.5 place-items-center rounded-full border transition sm:size-9",
+                "relative grid size-7.5 place-items-center rounded-full border transition min-[390px]:size-8.5 sm:size-9",
                 notifOpen
                   ? "border-[#F0449B] bg-[#F0449B] text-white"
                   : "border-white/18 bg-white/10 text-white hover:bg-white/20",
               )}
             >
-              <Icon name="bell" size={15} />
+              <Icon name="bell" size={14} />
               {(announcements.length > 0 || offers.length > 0) && (
                 <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#F0449B] ring-2 ring-[#0E0E1A]" />
               )}
@@ -221,9 +221,9 @@ function Header() {
               }}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
-              className="tap grid size-8.5 shrink-0 place-items-center rounded-full border border-white/18 bg-white/10 text-white transition hover:bg-white/20 sm:size-9 lg:hidden"
+              className="tap grid size-7.5 shrink-0 place-items-center rounded-full border border-white/18 bg-white/10 text-white transition hover:bg-white/20 min-[390px]:size-8.5 sm:size-9 lg:hidden"
             >
-              <HamburgerMorph open={open} className="size-4.5" />
+              <HamburgerMorph open={open} className="size-4" />
             </button>
           </div>
         </div>
