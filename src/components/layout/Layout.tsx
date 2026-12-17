@@ -113,17 +113,17 @@ function Header() {
             <Link
               to="/stalls"
               aria-label="Search stalls and dishes"
-              className="tap grid size-9 place-items-center rounded-full border border-white/15 bg-white/10 text-[#FFF8E9]/90 transition hover:bg-white/20 hover:text-white"
+              className="tap hidden size-8 place-items-center rounded-full border border-white/15 bg-white/10 text-[#FFF8E9]/90 transition hover:bg-white/20 hover:text-white min-[420px]:grid sm:size-9"
             >
-              <Icon name="search" size={16} />
+              <Icon name="search" size={15} />
             </Link>
             <Link
               to="/offers"
               aria-label="Special offers & alerts"
-              className="tap relative grid size-9 place-items-center rounded-full border border-white/15 bg-white/10 text-[#FFF8E9]/90 transition hover:bg-white/20 hover:text-[#FFC928]"
+              className="tap relative grid size-8 place-items-center rounded-full border border-white/15 bg-white/10 text-[#FFF8E9]/90 transition hover:bg-white/20 hover:text-[#FFC928] sm:size-9"
             >
-              <Icon name="bell" size={16} />
-              <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#F0449B] ring-2 ring-[#65152D]" />
+              <Icon name="bell" size={15} />
+              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#F0449B] ring-2 ring-[#65152D]" />
             </Link>
             <InstallAppButton variant="header" className="hidden lg:inline-flex" />
             <InstallAppButton variant="mobile" className="lg:hidden" />
@@ -135,9 +135,9 @@ function Header() {
               onClick={() => setOpen((v) => !v)}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
-              className="tap grid size-9 shrink-0 place-items-center rounded-full border border-white/15 bg-white/12 text-white transition hover:bg-white/22 sm:size-10 lg:hidden"
+              className="tap grid size-8 shrink-0 place-items-center rounded-full border border-white/15 bg-white/12 text-white transition hover:bg-white/22 sm:size-10 lg:hidden"
             >
-              <HamburgerMorph open={open} />
+              <HamburgerMorph open={open} className="size-4 sm:size-5" />
             </button>
           </div>
         </div>

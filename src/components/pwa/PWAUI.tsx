@@ -29,7 +29,7 @@ export function InstallAppButton({ variant = "header", className }: InstallBtnPr
         variant === "header" &&
           "min-h-9 gap-2 rounded-full border border-white/45 bg-[#FFC928] px-3.5 text-[11px] uppercase tracking-wide text-[#17151B] shadow-[0_8px_20px_-6px_rgba(255,201,40,0.65)] hover:bg-[#ffd44d]",
         variant === "mobile" &&
-          "min-h-8 gap-1 rounded-full border border-white/35 bg-[#FFC928] px-2 text-[8px] min-[390px]:px-2.5 min-[390px]:text-[9px] uppercase tracking-normal text-[#17151B] shadow-sm",
+          "min-h-8 gap-1 rounded-full border border-white/35 bg-[#FFC928] px-2.5 text-[9.5px] uppercase tracking-wide text-[#17151B] shadow-sm",
         variant === "hero" &&
           "glass-dark min-h-10 gap-2 rounded-full px-4 text-xs sm:min-h-12 sm:px-5 sm:text-sm text-[#FFC928] hover:bg-[#17151B]/90",
         variant === "footer" &&
@@ -39,7 +39,19 @@ export function InstallAppButton({ variant = "header", className }: InstallBtnPr
       )}
     >
       <Icon name={installed ? "check" : "download"} size={variant === "mobile" ? 12 : 16} stroke={2.4} />
-      <span>{installed ? "App Installed" : "INSTALL COLOURS APP"}</span>
+      {variant === "mobile" ? (
+        <span>
+          {installed ? (
+            "Installed"
+          ) : (
+            <>
+              Install <span className="hidden min-[400px]:inline">App</span>
+            </>
+          )}
+        </span>
+      ) : (
+        <span>{installed ? "App Installed" : "INSTALL COLOURS APP"}</span>
+      )}
     </button>
   );
 }
