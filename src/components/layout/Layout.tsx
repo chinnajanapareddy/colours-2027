@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
+import adityaLogo from "@/assets/aditya-logo.png";
 import { cn } from "@/utils/cn";
-import { Link, ScrollToTop, useLocation } from "@/lib/router";
-import { festival } from "@/data";
+import { Link, navigate, ScrollToTop, useLocation } from "@/lib/router";
+import { announcements, festival, offers } from "@/data";
 import { Icon, type IconName } from "../ui/Icon";
 import { HamburgerMorph } from "../ui/glass";
-import { BrushDivider, Button, Logo, Marquee } from "../ui/primitives";
+import { BrushDivider, Logo, Marquee } from "../ui/primitives";
 import { ToastHost } from "../ui/toast";
 import { InstallAppButton, PWAOverlays } from "../pwa/PWAUI";
 import { FloatingChat } from "../ai/FloatingChat";
@@ -47,17 +48,47 @@ const DRAWER: { to: string; label: string; icon: IconName; note?: string }[] = [
 
 function Header() {
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [searchQ, setSearchQ] = useState("");
   const { path } = useLocation();
-  useEffect(() => setOpen(false), [path]);
+
+  useEffect(() => {
+    setOpen(false);
+    setSearchOpen(false);
+    setNotifOpen(false);
+  }, [path]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 18);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        setSearchOpen(false);
+        setNotifOpen(false);
+      }
+    };
     window.addEventListener("keydown", esc);
     return () => {
       window.removeEventListener("keydown", esc);
       document.body.style.overflow = "";
     };
   }, [open]);
+
+  const submitSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = searchQ.trim();
+    setSearchOpen(false);
+    navigate(q ? `/stalls?q=${encodeURIComponent(q)}` : "/stalls");
+  };
 
   return (
     <>
@@ -67,23 +98,50 @@ function Header() {
           e.preventDefault();
           document.getElementById("main")?.focus();
         }}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-full focus:bg-[#F5B82E] focus:px-4 focus:py-2 focus:font-bold focus:text-[#241A16]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-full focus:bg-[#FFC928] focus:px-4 focus:py-2 focus:font-bold focus:text-[#17151B]"
       >
         Skip to content
       </a>
 
-      <header className="glass-burgundy sticky top-0 z-40 text-white transition-all duration-300">
-        <div className="wrap flex h-14 items-center justify-between gap-1.5 sm:h-16 sm:gap-4 lg:h-[4.25rem]">
-          <Link to="/" aria-label="COLOURS 2027 home" className="shrink-0">
-            <span className="hidden sm:block">
-              <Logo />
-            </span>
-            <span className="sm:hidden">
-              <Logo compact />
+      {/* Floating Liquid Glass Pill Header (zero full-width burgundy rectangle, zero install button) */}
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-2.5 pt-2.5 sm:px-5 sm:pt-3">
+        <div
+          className={cn(
+            "pointer-events-auto relative mx-auto flex h-13 max-w-7xl items-center justify-between gap-2 overflow-hidden rounded-full border px-3 transition-all duration-300 sm:h-14 sm:px-4 lg:h-[3.75rem] lg:px-5",
+            scrolled
+              ? "border-white/22 bg-[#0A0B14]/88 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_18px_46px_-12px_rgba(0,0,0,0.75)]"
+              : "border-white/18 bg-[#0E0E1A]/68 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_14px_36px_-12px_rgba(0,0,0,0.55)]",
+          )}
+        >
+          {/* Subtle pink, orange & violet ambient glow inside the floating pill */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-8 -top-6 size-28 rounded-full bg-[#F0449B]/18 blur-2xl"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/3 -bottom-8 size-28 rounded-full bg-[#FF8A25]/14 blur-2xl"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-6 size-28 rounded-full bg-[#7C3AED]/18 blur-2xl"
+          />
+
+          {/* LEFT: Aditya University official logo + thin vertical separator + COLOURS '27 */}
+          <Link to="/" aria-label="COLOURS 2027 home" className="tap relative z-10 flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <img
+              src={adityaLogo}
+              alt="Aditya University"
+              className="h-7 w-auto object-contain drop-shadow-sm sm:h-8"
+            />
+            <span aria-hidden="true" className="h-5 w-px bg-white/25" />
+            <span className="font-display text-sm uppercase italic tracking-wide text-white sm:text-base">
+              COLOURS <span className="text-[#FFC928]">&apos;27</span>
             </span>
           </Link>
 
-          <nav aria-label="Main" className="hidden items-center gap-0.5 rounded-full border border-white/15 bg-white/8 p-1 backdrop-blur-md xl:gap-1 lg:flex">
+          {/* CENTER: Balanced desktop glass navigation */}
+          <nav aria-label="Main" className="relative z-10 hidden items-center gap-0.5 lg:flex xl:gap-1">
             {DESKTOP.map((n) => {
               const active = n.to === "/" ? path === "/" : path === n.to || path.startsWith(n.to + "/");
               return (
@@ -93,14 +151,14 @@ function Header() {
                   exact={n.to === "/"}
                   className={cn(
                     "tap relative whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-200 xl:px-3.5 xl:text-sm",
-                    active ? "font-bold text-[#FFC928]" : "text-[#FFF8E9]/85 hover:text-white",
+                    active ? "font-bold text-[#FFC928]" : "text-white/80 hover:text-white",
                   )}
                 >
                   {active && (
                     <motion.span
                       layoutId="desktop-nav-pill"
                       transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 -z-10 rounded-full bg-white/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_16px_-4px_rgba(240,68,155,0.4)]"
+                      className="absolute inset-0 -z-10 rounded-full border border-white/22 bg-white/16 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]"
                     />
                   )}
                   <span className="relative z-10">{n.label}</span>
@@ -109,38 +167,166 @@ function Header() {
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Link
-              to="/stalls"
-              aria-label="Search stalls and dishes"
-              className="tap hidden size-8 place-items-center rounded-full border border-white/15 bg-white/10 text-[#FFF8E9]/90 transition hover:bg-white/20 hover:text-white min-[420px]:grid sm:size-9"
+          {/* RIGHT: Animated Search button + Notifications button + Animated Hamburger (mobile) */}
+          <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              whileHover={{ scale: 1.06 }}
+              onClick={() => {
+                setNotifOpen(false);
+                setSearchOpen((v) => !v);
+              }}
+              aria-label="Search stalls, dishes and games"
+              aria-expanded={searchOpen}
+              className={cn(
+                "grid size-8.5 place-items-center rounded-full border transition sm:size-9",
+                searchOpen
+                  ? "border-[#FFC928] bg-[#FFC928] text-[#17151B]"
+                  : "border-white/18 bg-white/10 text-white hover:bg-white/20",
+              )}
             >
-              <Icon name="search" size={15} />
-            </Link>
-            <Link
-              to="/offers"
-              aria-label="Special offers & alerts"
-              className="tap relative grid size-8 place-items-center rounded-full border border-white/15 bg-white/10 text-[#FFF8E9]/90 transition hover:bg-white/20 hover:text-[#FFC928] sm:size-9"
+              <Icon name={searchOpen ? "close" : "search"} size={15} />
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              whileHover={{ scale: 1.06 }}
+              onClick={() => {
+                setSearchOpen(false);
+                setNotifOpen((v) => !v);
+              }}
+              aria-label="Festival announcements and offers"
+              aria-expanded={notifOpen}
+              className={cn(
+                "relative grid size-8.5 place-items-center rounded-full border transition sm:size-9",
+                notifOpen
+                  ? "border-[#F0449B] bg-[#F0449B] text-white"
+                  : "border-white/18 bg-white/10 text-white hover:bg-white/20",
+              )}
             >
               <Icon name="bell" size={15} />
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#F0449B] ring-2 ring-[#65152D]" />
-            </Link>
-            <InstallAppButton variant="header" className="hidden lg:inline-flex" />
-            <InstallAppButton variant="mobile" className="lg:hidden" />
-            <Button to="/stalls" tone="mustard" size="sm" className="hidden 2xl:inline-flex">
-              Order &amp; Explore
-            </Button>
+              {(announcements.length > 0 || offers.length > 0) && (
+                <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#F0449B] ring-2 ring-[#0E0E1A]" />
+              )}
+            </motion.button>
+
             <button
               type="button"
-              onClick={() => setOpen((v) => !v)}
+              onClick={() => {
+                setSearchOpen(false);
+                setNotifOpen(false);
+                setOpen((v) => !v);
+              }}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
-              className="tap grid size-8 shrink-0 place-items-center rounded-full border border-white/15 bg-white/12 text-white transition hover:bg-white/22 sm:size-10 lg:hidden"
+              className="tap grid size-8.5 shrink-0 place-items-center rounded-full border border-white/18 bg-white/10 text-white transition hover:bg-white/20 sm:size-9 lg:hidden"
             >
-              <HamburgerMorph open={open} className="size-4 sm:size-5" />
+              <HamburgerMorph open={open} className="size-4.5" />
             </button>
           </div>
         </div>
+
+        {/* Animated Search Popover directly beneath floating pill */}
+        <AnimatePresence>
+          {searchOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 360, damping: 30 }}
+              className="pointer-events-auto glass-dark mx-auto mt-2 max-w-2xl rounded-3xl p-3.5 text-white"
+            >
+              <form onSubmit={submitSearch} className="flex items-center gap-2">
+                <Icon name="search" size={16} className="ml-1 shrink-0 text-[#FFC928]" />
+                <input
+                  autoFocus
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  placeholder="Search biryani, dosa, momos, stall #027, Scary House…"
+                  className="h-9 min-w-0 flex-1 bg-transparent text-sm font-medium text-white placeholder:text-white/60 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="tap shrink-0 rounded-full bg-gradient-to-r from-[#FF8A25] to-[#F0449B] px-4 py-1.5 text-xs font-extrabold text-white"
+                >
+                  Search
+                </button>
+              </form>
+              <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-white/10 pt-2.5">
+                {["Biryani", "Momos", "Chai Adda", "Pizza", "Desserts", "Scary House"].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      navigate(`/stalls?q=${encodeURIComponent(tag)}`);
+                    }}
+                    className="tap rounded-full border border-white/18 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/90 hover:bg-white/20"
+                  >
+                    {tag}
+                  </button>
+                ))}
+                <Link
+                  to="/map"
+                  onClick={() => setSearchOpen(false)}
+                  className="ml-auto rounded-full bg-[#FFC928]/20 px-2.5 py-1 text-[11px] font-bold text-[#FFC928]"
+                >
+                  Open 152-Stall Map →
+                </Link>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Live Announcements & Offers Notifications Popover */}
+        <AnimatePresence>
+          {notifOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 360, damping: 30 }}
+              className="pointer-events-auto glass-dark ml-auto mr-0 mt-2 max-w-sm rounded-3xl p-4 text-white sm:mr-2"
+            >
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#FFC928]">
+                  Festival Updates &amp; Deals
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(false)}
+                  aria-label="Close notifications"
+                  className="grid size-6 place-items-center rounded-full bg-white/10 text-white/80 hover:bg-white/20"
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+              <div className="space-y-2 text-xs">
+                <Link
+                  to="/offers"
+                  onClick={() => setNotifOpen(false)}
+                  className="block rounded-2xl border border-white/15 bg-white/10 p-2.5 transition hover:bg-white/16"
+                >
+                  <div className="font-extrabold text-[#FFC928]">{offers.length} Active Food Offers</div>
+                  <div className="mt-0.5 text-white/80">Tap to browse verified festival combos &amp; discounts.</div>
+                </Link>
+                {announcements.slice(0, 2).map((a) => (
+                  <Link
+                    key={a.id}
+                    to="/about#auction"
+                    onClick={() => setNotifOpen(false)}
+                    className="block rounded-2xl border border-white/15 bg-white/10 p-2.5 transition hover:bg-white/16"
+                  >
+                    <div className="font-bold text-white">{a.title}</div>
+                    <div className="mt-0.5 line-clamp-2 text-[11px] text-white/75">{a.body}</div>
+                  </Link>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       <AnimatePresence>
@@ -153,7 +339,7 @@ function Header() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="absolute inset-0 bg-[#17151B]/65 backdrop-blur-md"
+              className="absolute inset-0 bg-[#0A0B14]/70 backdrop-blur-md"
               onClick={() => setOpen(false)}
             />
             <motion.div
@@ -347,11 +533,20 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
 
 export function Layout({ children, hideFooter }: { children: ReactNode; hideFooter?: boolean }) {
   const { path } = useLocation();
+  const darkTop = path === "/" || path === "/welcome" || path === "/map" || path === "/ai";
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-dvh flex-col">
         <ScrollToTop />
         <Header />
+        {/* Top clearance spacer matching the route backdrop so the fixed floating pill never overlaps content */}
+        <div
+          aria-hidden="true"
+          className={cn(
+            "h-[4.1rem] shrink-0 sm:h-[4.4rem] lg:h-[4.75rem]",
+            darkTop ? "bg-[#17151B]" : "bg-[#65152D]",
+          )}
+        />
         <main id="main" tabIndex={-1} className={cn("flex-1 outline-none", hideFooter && "pb-nav lg:pb-0")}>
           <AnimatePresence mode="wait">
             <motion.div

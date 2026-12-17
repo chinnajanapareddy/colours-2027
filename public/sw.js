@@ -1,4 +1,4 @@
-const CACHE_NAME = "colours-2027-motion-v5";
+const CACHE_NAME = "colours-2027-pillheader-v6";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",
