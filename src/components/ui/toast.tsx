@@ -33,12 +33,12 @@ export function ToastHost() {
       {list.map((t) => (
         <div
           key={t.id}
-          className="animate-pop pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-full bg-[#641919] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_14px_30px_-8px_rgba(100,25,25,0.55)]"
+          className="animate-pop glass-dark pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-full px-4 py-2.5 text-sm font-semibold text-white"
         >
-          <span className="grid size-5 place-items-center rounded-full bg-[#F5B82E] text-[#241A16]">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#FFC928] text-[#17151B]">
             <Icon name="check" size={12} stroke={3} />
           </span>
-          {t.msg}
+          <span>{t.msg}</span>
         </div>
       ))}
     </div>

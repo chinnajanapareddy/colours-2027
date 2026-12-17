@@ -389,12 +389,12 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
           )}
         </svg>
 
-        {/* Top-left Compass + Zoom Controls (clear of perimeter markers) */}
+        {/* Top-left Liquid Glass Compass + Zoom Controls */}
         <div className="absolute left-2.5 top-2.5 flex flex-col items-center gap-1.5 sm:left-3 sm:top-3 sm:gap-2">
-          <div className="grid size-8 place-items-center rounded-full border border-white/30 bg-[#241A16]/85 text-[8px] font-black text-white shadow-lg backdrop-blur sm:size-9">
+          <div className="glass-dark grid size-8 place-items-center rounded-full text-[8px] font-black text-white sm:size-9">
             <div className="leading-none text-center">
-              <div className="text-[#FACC15]">N</div>
-              <div className="text-[6.5px] text-white/75">W·E</div>
+              <div className="text-[#FFC928]">N</div>
+              <div className="text-[6.5px] text-white/80">W·E</div>
             </div>
           </div>
           <MapBtn label="Zoom in" onClick={() => zoomBy(1.45)} icon="plus" />
@@ -410,36 +410,36 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
           )}
         </div>
 
-        {/* Top-right Legend Card */}
+        {/* Top-right Liquid Glass Legend Card */}
         <div className="absolute right-2.5 top-2.5 z-10 flex flex-col items-end gap-1 sm:right-3 sm:top-3">
           <button
             type="button"
             onClick={() => setShowLegend((v) => !v)}
             onPointerDown={(e) => e.stopPropagation()}
-            className="rounded-xl border border-[#241A16]/15 bg-white/95 px-2.5 py-1 text-[10px] font-extrabold text-[#241A16] shadow-md backdrop-blur sm:hidden"
+            className="glass-white rounded-full px-3 py-1 text-[10px] font-extrabold text-[#17151B] sm:hidden"
           >
             {showLegend ? "Hide Legend" : "Legend"}
           </button>
           {showLegend && (
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="w-36 rounded-2xl border border-[#241A16]/15 bg-white/95 p-2.5 text-[10.5px] text-[#241A16] shadow-xl backdrop-blur sm:w-40 sm:p-3 sm:text-[11px]"
+              className="glass-white w-36 rounded-2xl p-2.5 text-[10.5px] text-[#17151B] sm:w-40 sm:p-3 sm:text-[11px]"
             >
-              <div className="mb-1.5 font-black text-[11px] uppercase tracking-wider text-[#641919]">
+              <div className="mb-1.5 font-black text-[11px] uppercase tracking-wider text-[#65152D]">
                 152 Stalls (38/Side)
               </div>
               <ul className="space-y-1 font-semibold">
                 <li className="flex items-center gap-2">
-                  <span className="size-3 shrink-0 rounded bg-[#F97316]" /> Food (Orange)
+                  <span className="size-3 shrink-0 rounded bg-[#FF8A25]" /> Food (Orange)
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="size-3 shrink-0 rounded bg-[#2563EB]" /> Games (Blue)
+                  <span className="size-3 shrink-0 rounded bg-[#4263EB]" /> Games (Blue)
                 </li>
                 <li className="flex items-center gap-2">
                   <span className="size-3 shrink-0 rounded bg-[#E5E7EB] border border-gray-500" /> Pending (Grey)
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="size-3 shrink-0 rounded bg-[#EC4899] ring-2 ring-[#FACC15]" /> Selected
+                  <span className="size-3 shrink-0 rounded bg-[#F0449B] ring-2 ring-[#FFC928]" /> Selected
                 </li>
               </ul>
             </div>
@@ -447,8 +447,8 @@ export const GroundMap = forwardRef<GroundMapHandle, Props>(function GroundMap(
         </div>
 
         {/* Bottom-left live zoom badge */}
-        <p className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full border border-white/25 bg-[#241A16]/85 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-wider text-[#FFF6DE] shadow-md backdrop-blur sm:bottom-3 sm:left-3 sm:text-[10px]">
-          {view.z > 1.05 ? `${view.z.toFixed(1)}× · ` : ""}152 Stalls · Drag / Pinch / Tap any stall
+        <p className="glass-dark pointer-events-none absolute bottom-2.5 left-2.5 rounded-full px-3 py-1 text-[9.5px] font-bold uppercase tracking-wider text-[#FFF8E9] sm:bottom-3 sm:left-3 sm:text-[10px]">
+          {view.z > 1.05 ? `${view.z.toFixed(1)}× · ` : ""}152 Stalls · Drag / Pinch / Tap
         </p>
       </div>
     </div>
@@ -480,7 +480,7 @@ function MapBtn({ label, onClick, icon }: { label: string; onClick: () => void; 
       title={label}
       onClick={onClick}
       onPointerDown={(e) => e.stopPropagation()}
-      className="tap grid size-8 place-items-center rounded-xl border border-[#241A16]/15 bg-white/95 text-[#241A16] shadow-lg backdrop-blur transition hover:bg-[#FACC15] sm:size-9"
+      className="tap glass-dark grid size-8 place-items-center rounded-xl text-white transition hover:bg-[#FFC928] hover:text-[#17151B] sm:size-9"
     >
       <Icon name={icon} size={15} />
     </button>

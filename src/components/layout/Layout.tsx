@@ -70,7 +70,7 @@ function Header() {
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#641919]/95 text-white backdrop-blur-md">
+      <header className="glass-burgundy sticky top-0 z-40 text-white transition-all duration-300">
         <div className="wrap flex h-14 items-center justify-between gap-1.5 sm:h-16 sm:gap-4 lg:h-[4.25rem]">
           <Link to="/" aria-label="COLOURS 2027 home" className="shrink-0">
             <span className="hidden sm:block">
@@ -81,14 +81,14 @@ function Header() {
             </span>
           </Link>
 
-          <nav aria-label="Main" className="hidden items-center gap-0.5 xl:gap-1 lg:flex">
+          <nav aria-label="Main" className="hidden items-center gap-0.5 rounded-full border border-white/15 bg-white/8 p-1 backdrop-blur-md xl:gap-1 lg:flex">
             {DESKTOP.map((n) => (
               <Link
                 key={n.to}
                 to={n.to}
                 exact={n.to === "/"}
-                className="relative whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-medium text-[#FFF6DE]/85 transition-colors hover:bg-white/10 hover:text-white xl:px-3.5 xl:text-sm"
-                activeClassName="!font-bold !text-[#F5B82E] after:absolute after:inset-x-3 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-[#F5B82E]"
+                className="relative whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium text-[#FFF8E9]/85 transition-all duration-200 hover:bg-white/12 hover:text-white xl:px-3.5 xl:text-sm"
+                activeClassName="!bg-white/22 !font-bold !text-[#FFC928] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
               >
                 {n.label}
               </Link>
@@ -130,8 +130,8 @@ function Header() {
 
       {open && (
         <div className="fixed inset-0 z-[80] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="animate-sheet absolute inset-y-0 right-0 flex w-[86vw] max-w-sm flex-col overflow-y-auto bg-[#641919] p-6 text-white shadow-2xl">
+          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[#17151B]/65 backdrop-blur-md transition-opacity" onClick={() => setOpen(false)} />
+          <div className="animate-sheet glass-dark absolute inset-y-2 right-2 flex w-[86vw] max-w-sm flex-col overflow-y-auto rounded-3xl p-5 text-white">
             <div className="mb-6 flex items-center justify-between">
               <Logo />
               <button
@@ -183,7 +183,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-2.5 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-2xl border border-white/12 bg-[#241A16]/95 p-1 backdrop-blur-xl shadow-[0_14px_34px_-10px_rgba(36,26,22,0.7)] lg:hidden"
+      className="glass-dark fixed inset-x-2.5 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-full p-1 lg:hidden"
     >
       <ul className="grid grid-cols-5 gap-1">
         {BOTTOM.map((b) => (
@@ -191,13 +191,13 @@ function BottomNav() {
             <Link
               to={b.to}
               exact={b.to === "/"}
-              className="group relative flex min-h-[3.05rem] flex-col items-center justify-center gap-0.5 rounded-xl text-[0.62rem] font-semibold text-[#FFF6DE]/75 transition-all active:scale-95"
-              activeClassName="!bg-[#D94332] !text-white shadow-sm"
+              className="group relative flex min-h-[3.05rem] flex-col items-center justify-center gap-0.5 rounded-full text-[0.62rem] font-semibold text-[#FFF8E9]/75 transition-all duration-200 active:scale-95"
+              activeClassName="!bg-gradient-to-tr from-[#E94336] to-[#F0449B] !text-white shadow-[0_6px_16px_-4px_rgba(240,68,155,0.65)]"
             >
               <Icon name={b.icon} size={18} stroke={2.1} />
               <span>{b.label}</span>
               {b.to === "/plan" && plan.items.length > 0 && (
-                <span className="absolute right-2.5 top-1 grid size-4 place-items-center rounded-full bg-[#F5B82E] text-[0.58rem] font-bold text-[#241A16]">
+                <span className="absolute right-2.5 top-1 grid size-4 place-items-center rounded-full bg-[#FFC928] text-[0.58rem] font-bold text-[#17151B]">
                   {plan.items.length}
                 </span>
               )}
@@ -211,11 +211,11 @@ function BottomNav() {
 
 function Footer() {
   return (
-    <footer className="relative overflow-hidden bg-[#641919] pb-nav text-white lg:pb-0">
-      <BrushDivider fill="#FFF6DE" flip className="-mb-1" />
+    <footer className="relative overflow-hidden bg-gradient-to-b from-[#65152D] to-[#17151B] pb-nav text-white lg:pb-0">
+      <BrushDivider fill="#FFF8E9" flip className="-mb-1" />
       <Marquee
-        className="border-y border-white/10 bg-[#9E2424] py-3 text-xs font-bold uppercase tracking-[0.22em] text-[#FFF6DE]"
-        items={["Taste the Festival", "Feel the Flavour", "January 7–9, 2027", "18+ Street Food Kitchens", "Wood-Fired Pizza", "Biryani & Momos", "Aditya University"]}
+        className="border-y border-white/15 bg-white/8 py-3 text-xs font-bold uppercase tracking-[0.22em] text-[#FFF8E9] backdrop-blur-md"
+        items={["Taste the Festival", "Feel the Flavour", "January 7–9, 2027", "152 Food & Game Stalls", "Live Events", "Sports · Culturals · Creo", "Aditya University"]}
       />
       <div className="wrap grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
@@ -290,12 +290,15 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
 }
 
 export function Layout({ children, hideFooter }: { children: ReactNode; hideFooter?: boolean }) {
+  const { path } = useLocation();
   return (
     <div className="flex min-h-dvh flex-col">
       <ScrollToTop />
       <Header />
       <main id="main" tabIndex={-1} className={cn("flex-1 outline-none", hideFooter && "pb-nav lg:pb-0")}>
-        {children}
+        <div key={path} className="page-enter">
+          {children}
+        </div>
       </main>
       {!hideFooter && <Footer />}
       <BottomNav />

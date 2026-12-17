@@ -82,21 +82,21 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
             <InstallAppButton variant="hero" />
           </div>
 
-          <form onSubmit={submit} role="search" className="mt-5 flex max-w-md items-center gap-2 rounded-2xl bg-white/95 p-1.5 shadow-lg sm:mt-6">
+          <form onSubmit={submit} role="search" className="glass-white mt-5 flex max-w-md items-center gap-2 rounded-full p-1.5 sm:mt-6">
             <label className="sr-only" htmlFor="home-q">
               Search dishes and stalls
             </label>
-            <Icon name="search" size={16} className="ml-2.5 shrink-0 text-[#78665A]" />
+            <Icon name="search" size={16} className="ml-3 shrink-0 text-[#6F687A]" />
             <input
               id="home-q"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search pizza, biryani, momos, chai…"
-              className="min-h-9 min-w-0 flex-1 bg-transparent px-1.5 text-sm font-medium text-[#241A16] placeholder:text-[#78665A]/70 focus:outline-none sm:min-h-10"
+              className="min-h-9 min-w-0 flex-1 bg-transparent px-1.5 text-sm font-medium text-[#17151B] placeholder:text-[#6F687A]/75 focus:outline-none sm:min-h-10"
             />
             <button
               type="submit"
-              className="shrink-0 rounded-xl bg-[#D94332] px-3.5 py-2 text-xs font-bold uppercase tracking-wide text-white transition hover:bg-[#9E2424] sm:px-4"
+              className="tap shrink-0 rounded-full bg-gradient-to-r from-[#E94336] to-[#F0449B] px-4 py-2 text-xs font-bold uppercase tracking-wide text-white shadow-sm transition hover:brightness-110 sm:px-5"
             >
               Find
             </button>
@@ -105,7 +105,7 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
 
         {/* Rich Multi-Food Composition */}
         <div className="relative mx-auto w-full max-w-[26rem] sm:max-w-[30rem] lg:max-w-none">
-          <div className="relative overflow-hidden rounded-3xl border-2 border-[#FFF6DE]/25 bg-[#241A16]/60 shadow-[0_24px_55px_-18px_rgba(0,0,0,0.65)] sm:rounded-[2rem] sm:border-4">
+          <div className="relative overflow-hidden rounded-3xl border-2 border-white/35 bg-[#17151B]/60 shadow-[0_24px_55px_-18px_rgba(0,0,0,0.65)] sm:rounded-[2rem] sm:border-4">
             <img
               src={pizza}
               alt="Wood-fired pizza and street food specials at COLOURS 2027"
@@ -113,11 +113,11 @@ function Hero({ isDesktop }: { isDesktop: boolean }) {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
             <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-4 sm:gap-3">
-              <div className="rounded-xl bg-[#241A16]/85 px-3 py-1.5 backdrop-blur-md sm:rounded-2xl sm:px-3.5 sm:py-2">
-                <p className="text-[0.6rem] font-bold uppercase tracking-wider text-[#F5B82E] sm:text-[0.65rem]">Live Street Kitchens</p>
-                <p className="font-display text-sm uppercase text-white sm:text-lg">{stalls.length}+ Stalls · {offers.length} Combos</p>
+              <div className="glass-dark rounded-2xl px-3.5 py-2">
+                <p className="text-[0.6rem] font-bold uppercase tracking-wider text-[#FFC928] sm:text-[0.65rem]">Live Street Kitchens</p>
+                <p className="font-display text-sm uppercase text-white sm:text-lg">{stalls.length} Stalls · {offers.length} Combos</p>
               </div>
-              <span className="shrink-0 rounded-full bg-[#F28C28] px-3 py-1 text-[11px] font-extrabold uppercase text-white shadow-md sm:px-3.5 sm:py-1.5 sm:text-xs">
+              <span className="shrink-0 rounded-full bg-gradient-to-r from-[#FF8A25] to-[#F0449B] px-3.5 py-1.5 text-[11px] font-extrabold uppercase text-white shadow-md sm:text-xs">
                 Jan 7–9
               </span>
             </div>

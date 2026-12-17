@@ -6,7 +6,8 @@ import { DishCard } from "@/components/cards";
 import { DayPlanner } from "@/components/plan/DayPlanner";
 import { PlanView } from "@/components/plan/PlanView";
 import { Icon } from "@/components/ui/Icon";
-import { BrushDivider, Button, Chip, Skeleton } from "@/components/ui/primitives";
+import { TypingDots } from "@/components/ui/glass";
+import { BrushDivider, Button, Chip } from "@/components/ui/primitives";
 import { usePWA } from "@/lib/pwa";
 import { cn } from "@/utils/cn";
 
@@ -27,14 +28,16 @@ export default function AIPage() {
   const agent = AGENTS.find((a) => a.id === agentId)!;
 
   return (
-    <div className="min-h-screen bg-[#FFF6DE] pb-nav text-[#241A16] lg:pb-10">
-      <div className="bg-[#241A16] pt-5 text-white sm:pt-7">
-        <div className="wrap pb-7">
+    <div className="min-h-screen bg-[#FFF8E9] pb-nav text-[#17151B] lg:pb-10">
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#17151B] via-[#65152D] to-[#17151B] pt-5 text-white sm:pt-7">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-20 top-0 size-72 rounded-full bg-[#F0449B]/20 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 size-72 rounded-full bg-[#4263EB]/20 blur-3xl" />
+        <div className="wrap relative pb-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="eyebrow mb-0.5 text-[#F5B82E]">COLOURS AI</p>
+              <p className="eyebrow mb-0.5 text-[#FFC928]">COLOURS AI</p>
               <h1 className="display-bold text-2xl text-white sm:text-4xl">
-                ASK. DISCOVER. <span className="text-[#F5B82E]">FEAST.</span>
+                ASK. DISCOVER. <span className="text-[#FFC928]">FEAST.</span>
               </h1>
             </div>
             <StatusPill />
@@ -50,10 +53,10 @@ export default function AIPage() {
                   aria-selected={active}
                   onClick={() => setQuery({ agent: a.id })}
                   className={cn(
-                    "tap flex min-w-[9.5rem] shrink-0 snap-start items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all sm:min-w-0",
+                    "tap flex min-w-[9.5rem] shrink-0 snap-start items-center gap-2.5 rounded-2xl border p-2.5 text-left backdrop-blur-md transition-all sm:min-w-0",
                     active
-                      ? "border-[#F5B82E] bg-white text-[#241A16] shadow-md"
-                      : "border-white/15 bg-white/8 text-[#FFF6DE] hover:bg-white/14",
+                      ? "border-[#FFC928] bg-white/95 text-[#17151B] shadow-lg"
+                      : "border-white/20 bg-white/10 text-[#FFF8E9] hover:bg-white/18",
                   )}
                 >
                   <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", a.colour, a.text)}>
@@ -222,9 +225,8 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
             <Bubble key={m.id} m={m} onRetry={send} />
           ))}
           {pending && (
-            <div className="max-w-[65%] space-y-1.5 rounded-xl rounded-tl-sm border border-[#241A16]/10 bg-white p-3" aria-label="Assistant is typing">
-              <Skeleton className="h-2.5 w-36" />
-              <Skeleton className="h-2.5 w-24" />
+            <div className="animate-rise inline-flex items-center gap-2 rounded-2xl border border-white/85 bg-white/95 px-3.5 py-2.5 shadow-sm" aria-label="Assistant is typing">
+              <TypingDots />
             </div>
           )}
         </div>

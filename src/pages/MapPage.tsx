@@ -183,36 +183,38 @@ export default function MapPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#FFF6DE] pb-24 text-[#241A16] lg:pb-12">
-      {/* Top Aerial Ground Header Strip */}
-      <div className="bg-gradient-to-r from-[#641919] via-[#9E2424] to-[#641919] text-white shadow-md">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <div className="min-h-screen bg-[#FFF8E9] pb-24 text-[#17151B] lg:pb-12">
+      {/* Top Liquid Glass Ground Header Strip */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#17151B] via-[#65152D] to-[#17151B] text-white shadow-lg">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-16 top-0 size-48 rounded-full bg-[#F0449B]/25 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 size-48 rounded-full bg-[#4263EB]/25 blur-3xl" />
+        <div className="relative mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <img
               src={adityaLogo}
               alt="Aditya University"
-              className="h-9 w-auto rounded-lg bg-[#FFF6DE]/95 p-1 object-contain sm:h-11"
+              className="h-9 w-auto rounded-xl border border-white/30 bg-[#FFF8E9]/95 p-1 object-contain sm:h-11"
             />
             <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#F5B82E]">
+              <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#FFC928]">
                 {festival.institution ?? "Aditya University"} · Surampalem
               </div>
               <h1 className="font-display text-xl leading-none tracking-wide text-white sm:text-2xl">
-                COLOURS &apos;27 <span className="font-sans text-xs font-semibold text-[#FFF6DE]/85 sm:text-sm">— Interactive 152-Stall Ground Map</span>
+                COLOURS &apos;27 <span className="font-sans text-xs font-semibold text-[#FFF8E9]/85 sm:text-sm">— Interactive 152-Stall Ground Map</span>
               </h1>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-xs font-bold backdrop-blur">
-              <span className="text-[#F5B82E]">Total Stalls:</span>
+            <div className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3 py-1.5 text-xs font-bold backdrop-blur-md">
+              <span className="text-[#FFC928]">Total Stalls:</span>
               <span className="font-black text-white">{stalls.length}</span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs font-bold backdrop-blur">
+            <div className="flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-500/20 px-3 py-1.5 text-xs font-bold backdrop-blur-md">
               <span className="size-2 rounded-full bg-emerald-400" />
               <span>Confirmed: {confirmedCount}</span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-full bg-slate-200/20 px-3 py-1.5 text-xs font-bold backdrop-blur">
+            <div className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3 py-1.5 text-xs font-bold backdrop-blur-md">
               <span className="size-2 rounded-full bg-slate-300" />
               <span>Pending: {pendingCount}</span>
             </div>
@@ -220,7 +222,7 @@ export default function MapPage() {
               <button
                 type="button"
                 onClick={() => setViewMode((m) => (m === "aerial" ? "geo" : "aerial"))}
-                className="rounded-full bg-[#F5B82E] px-3 py-1.5 text-xs font-extrabold text-[#241A16]"
+                className="tap rounded-full bg-[#FFC928] px-3 py-1.5 text-xs font-extrabold text-[#17151B] shadow-sm"
               >
                 {viewMode === "aerial" ? "Street / GPS View" : "Aerial Ground View"}
               </button>
@@ -276,8 +278,8 @@ export default function MapPage() {
             )}
           </div>
 
-          {/* Desktop Right-Side Detail Panel */}
-          <aside className="hidden lg:flex lg:flex-col rounded-3xl border border-[#241A16]/15 bg-white p-4 shadow-lg max-h-[660px] overflow-y-auto">
+          {/* Desktop Right-Side Liquid Glass Detail Panel */}
+          <aside className="glass-white hidden max-h-[660px] overflow-y-auto rounded-3xl p-4 lg:flex lg:flex-col">
             {selectedStall ? (
               <StallDetailCard
                 stall={selectedStall}
@@ -348,12 +350,12 @@ export default function MapPage() {
           </aside>
         </div>
 
-        {/* Bottom Search + Horizontal Scroll Filter Pill Bar + Get Walking Route CTA */}
+        {/* Bottom Liquid Glass Search + Horizontal Scroll Filter Pill Bar + Get Walking Route CTA */}
         <div
           className={
             fullscreen
-              ? "mx-3 mb-3 flex flex-col gap-2.5 rounded-2xl bg-white p-3 shadow-xl lg:flex-row lg:items-center"
-              : "mt-3 flex flex-col gap-2.5 rounded-3xl border border-[#241A16]/15 bg-white p-3.5 shadow-md lg:flex-row lg:items-center"
+              ? "glass-white mx-3 mb-3 flex flex-col gap-2.5 rounded-2xl p-3 lg:flex-row lg:items-center"
+              : "glass-white mt-3 flex flex-col gap-2.5 rounded-3xl p-3.5 lg:flex-row lg:items-center"
           }
         >
           <div className="relative min-w-0 flex-1 lg:max-w-sm">
@@ -406,16 +408,16 @@ export default function MapPage() {
           <button
             type="button"
             onClick={handleGetWalkingRoute}
-            className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#641919] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#9E2424]"
+            className="tap flex shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#65152D] via-[#E94336] to-[#F0449B] px-4 py-2.5 text-xs font-extrabold text-white shadow-[0_10px_22px_-8px_rgba(240,68,155,0.65)] transition hover:brightness-110"
           >
             <Icon name="pin" size={14} />
             Get Walking Route
           </button>
         </div>
 
-        {/* Gemini Map AI Navigator Bar */}
+        {/* Liquid Glass Gemini Map AI Navigator Bar */}
         {!fullscreen && (
-          <section className="mt-4 rounded-3xl border border-[#241A16]/15 bg-white p-4 shadow-sm sm:p-5">
+          <section className="glass-white mt-4 rounded-3xl p-4 sm:p-5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#9E2424] text-white">
@@ -569,11 +571,11 @@ export default function MapPage() {
         )}
       </div>
 
-      {/* Mobile Bottom Sheet for Selected Stall */}
+      {/* Mobile Liquid Glass Bottom Sheet for Selected Stall */}
       {selectedStall && mobileSheetOpen && (
         <div className="fixed inset-x-0 bottom-0 z-[95] lg:hidden">
           <div
-            className="mx-auto max-h-[75dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#EC4899] bg-white p-4 pb-8 shadow-[0_-16px_40px_rgba(0,0,0,0.28)]"
+            className="animate-sheet glass-white mx-auto max-h-[75dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#F0449B] p-4 pb-8"
           >
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300" />
             <StallDetailCard

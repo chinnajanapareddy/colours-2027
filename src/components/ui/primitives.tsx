@@ -29,27 +29,27 @@ export type Tone =
   | "violet";
 
 const TONES: Record<Tone, string> = {
-  tomato: "bg-[#D94332] text-white hover:bg-[#c53828]",
-  mustard: "bg-[#F5B82E] text-[#241A16] hover:bg-[#e7aa20]",
-  orange: "bg-[#F28C28] text-white hover:bg-[#e17d1c]",
-  crimson: "bg-[#9E2424] text-white hover:bg-[#841d1d]",
-  burgundy: "bg-[#641919] text-white hover:bg-[#521313]",
-  cream: "bg-[#FFF6DE] text-[#241A16] hover:bg-white",
-  white: "bg-white text-[#241A16] border border-[#241A16]/12 hover:bg-[#FFF6DE]",
-  ghost: "bg-white/12 text-white border border-white/30 hover:bg-white/20 backdrop-blur-sm",
-  // Legacy aliases mapped cleanly to the new palette
-  green: "bg-[#D94332] text-white hover:bg-[#c53828]",
-  forest: "bg-[#9E2424] text-white hover:bg-[#841d1d]",
-  gold: "bg-[#F5B82E] text-[#241A16] hover:bg-[#e7aa20]",
-  navy: "bg-[#641919] text-white hover:bg-[#521313]",
-  ivory: "bg-[#FFF6DE] text-[#241A16] hover:bg-white",
-  dark: "bg-[#241A16] text-white hover:bg-[#3a2a24]",
-  lime: "bg-[#F5B82E] text-[#241A16] hover:bg-[#e7aa20]",
-  pink: "bg-[#D94332] text-white hover:bg-[#c53828]",
-  ink: "bg-[#241A16] text-white hover:bg-[#3a2a24]",
-  cobalt: "bg-[#9E2424] text-white hover:bg-[#841d1d]",
-  tangerine: "bg-[#F28C28] text-white hover:bg-[#e17d1c]",
-  violet: "bg-[#641919] text-white hover:bg-[#521313]",
+  tomato: "bg-gradient-to-r from-[#E94336] to-[#F0449B] text-white hover:brightness-110",
+  mustard: "bg-[#FFC928] text-[#17151B] hover:bg-[#ffd44d]",
+  orange: "bg-[#FF8A25] text-white hover:bg-[#f07d18]",
+  crimson: "bg-[#65152D] text-white hover:bg-[#7b1a37]",
+  burgundy: "bg-[#65152D] text-white hover:bg-[#521024]",
+  cream: "bg-[#FFF8E9] text-[#17151B] hover:bg-white",
+  white: "glass-chip text-[#17151B] hover:bg-white",
+  ghost: "bg-white/14 text-white border border-white/30 hover:bg-white/22 backdrop-blur-md",
+  // Legacy aliases mapped cleanly to new Liquid Glass + Gen Z Festival palette
+  green: "bg-gradient-to-r from-[#E94336] to-[#F0449B] text-white hover:brightness-110",
+  forest: "bg-[#65152D] text-white hover:bg-[#7b1a37]",
+  gold: "bg-[#FFC928] text-[#17151B] hover:bg-[#ffd44d]",
+  navy: "bg-[#17151B] text-white hover:bg-[#26222C]",
+  ivory: "bg-[#FFF8E9] text-[#17151B] hover:bg-white",
+  dark: "bg-[#17151B] text-white hover:bg-[#26222C]",
+  lime: "bg-[#FFC928] text-[#17151B] hover:bg-[#ffd44d]",
+  pink: "bg-[#F0449B] text-white hover:brightness-110",
+  ink: "bg-[#17151B] text-white hover:bg-[#26222C]",
+  cobalt: "bg-[#4263EB] text-white hover:brightness-110",
+  tangerine: "bg-[#FF8A25] text-white hover:bg-[#f07d18]",
+  violet: "bg-[#65152D] text-white hover:bg-[#521024]",
 };
 
 interface BtnProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> {

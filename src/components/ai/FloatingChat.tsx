@@ -4,6 +4,7 @@ import { Link, useLocation } from "@/lib/router";
 import { usePWA } from "@/lib/pwa";
 import { AGENTS, AgentNotConnectedError, aiConnected, askAgent, type AgentId } from "@/services/agents";
 import { Icon } from "@/components/ui/Icon";
+import { TypingDots } from "@/components/ui/glass";
 import { cn } from "@/utils/cn";
 
 interface ChatMsg {
@@ -79,18 +80,19 @@ export function FloatingChat() {
       {open && (
         <section
           aria-label="COLOURS AI Assistant"
-          className="animate-pop mb-2.5 flex w-[calc(100vw-1.5rem)] max-w-[330px] flex-col overflow-hidden rounded-2xl border border-[#241A16]/15 bg-[#FFF6DE] shadow-xl sm:max-w-[350px]"
+          className="animate-pop glass-white mb-2.5 flex max-h-[70dvh] w-[calc(100vw-1.5rem)] max-w-[338px] flex-col overflow-hidden rounded-3xl sm:max-w-[365px]"
         >
-          {/* Compact header */}
-          <header className="flex items-center justify-between gap-2 bg-[#241A16] px-3 py-2 text-white">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#9E2424] text-[#F5B82E]">
-                <Icon name="sparkle" size={14} />
+          {/* Compact Liquid Glass Header */}
+          <header className="glass-dark flex items-center justify-between gap-2 px-3.5 py-2.5 text-white">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#F0449B] via-[#E94336] to-[#FF8A25] text-white shadow-sm ring-1 ring-white/40">
+                <Icon name="sparkle" size={13} />
+                <span className={cn("absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-[#17151B]", online && aiConnected ? "bg-emerald-400" : "bg-amber-400")} />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-bold leading-tight text-white">COLOURS AI</p>
-                <p className="truncate text-[10px] text-[#FFF6DE]/70">
-                  {!online ? "Offline" : aiConnected ? "Live festival guide" : "Ready"}
+                <p className="truncate text-xs font-extrabold tracking-wide text-white">COLOURS AI</p>
+                <p className="truncate text-[10px] text-[#FFF8E9]/70">
+                  {!online ? "Offline" : aiConnected ? "Gemini Live Concierge" : "Ready"}
                 </p>
               </div>
             </div>
@@ -98,23 +100,23 @@ export function FloatingChat() {
               <Link
                 to={`/ai?agent=${agentId}`}
                 onClick={() => setOpen(false)}
-                className="rounded-md px-1.5 py-1 text-[10px] font-semibold text-[#F5B82E] hover:bg-white/10"
+                className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-bold text-[#FFC928] transition hover:bg-white/20"
               >
-                Full view
+                Expand
               </Link>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close chat"
-                className="grid size-7 place-items-center rounded-lg text-[#FFF6DE]/80 hover:bg-white/10 hover:text-white"
+                className="grid size-7 place-items-center rounded-full text-[#FFF8E9]/80 transition hover:bg-white/15 hover:text-white"
               >
                 <Icon name="close" size={14} />
               </button>
             </div>
           </header>
 
-          {/* Compact agent pills */}
-          <div className="flex gap-1 border-b border-[#241A16]/10 bg-white px-2.5 py-1.5" role="tablist" aria-label="Switch AI mode">
+          {/* Frosted Mode Pills */}
+          <div className="flex gap-1 border-b border-[#17151B]/8 bg-white/50 px-2.5 py-1.5 backdrop-blur-sm" role="tablist" aria-label="Switch AI mode">
             {COMPACT_AGENTS.map((a) => {
               const active = a.id === agentId;
               return (
@@ -125,8 +127,10 @@ export function FloatingChat() {
                   aria-selected={active}
                   onClick={() => setAgentId(a.id)}
                   className={cn(
-                    "rounded-full px-2.5 py-1 text-[10px] font-bold transition",
-                    active ? "bg-[#9E2424] text-white" : "text-[#78665A] hover:bg-[#FFF6DE]",
+                    "tap rounded-full px-2.5 py-1 text-[10px] font-bold transition",
+                    active
+                      ? "bg-[#65152D] text-[#FFC928] shadow-sm"
+                      : "text-[#6F687A] hover:bg-white/80 hover:text-[#17151B]",
                   )}
                 >
                   {a.name.replace(" Agent", "")}
@@ -136,11 +140,11 @@ export function FloatingChat() {
           </div>
 
           {/* Messages */}
-          <div ref={bodyRef} className="h-[15.5rem] space-y-2 overflow-y-auto p-3 sm:h-[17.5rem]" role="log" aria-live="polite">
+          <div ref={bodyRef} className="min-h-[14rem] flex-1 space-y-2.5 overflow-y-auto bg-[#FFF8E9]/45 p-3 sm:h-[18rem]" role="log" aria-live="polite">
             {msgs.length === 0 && (
-              <div className="space-y-2">
-                <p className="rounded-xl border border-[#241A16]/10 bg-white px-3 py-2 text-xs leading-relaxed text-[#241A16]">
-                  Ask <span className="font-bold text-[#9E2424]">{agent.name}</span> about dishes, prices, offers, or stall directions.
+              <div className="animate-rise space-y-2">
+                <p className="rounded-2xl border border-white/80 bg-white/90 px-3 py-2 text-xs leading-relaxed text-[#17151B] shadow-sm">
+                  Ask <strong className="text-[#65152D]">{agent.name}</strong> about food, games, verified ₹ prices, or walking directions.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {agent.starters.slice(0, 3).map((s) => (
@@ -148,7 +152,7 @@ export function FloatingChat() {
                       key={s}
                       type="button"
                       onClick={() => void send(s)}
-                      className="rounded-full border border-[#241A16]/12 bg-white px-2.5 py-1 text-left text-[11px] font-medium text-[#241A16] transition hover:border-[#F28C28]"
+                      className="tap rounded-full border border-[#17151B]/10 bg-white/85 px-2.5 py-1 text-left text-[11px] font-semibold text-[#17151B] shadow-sm transition hover:border-[#F0449B]"
                     >
                       {s}
                     </button>
@@ -159,8 +163,8 @@ export function FloatingChat() {
 
             {msgs.map((m) =>
               m.role === "user" ? (
-                <div key={m.id} className="flex justify-end">
-                  <p className="max-w-[85%] rounded-xl rounded-tr-sm bg-[#9E2424] px-3 py-1.5 text-xs font-medium text-white">
+                <div key={m.id} className="animate-rise flex justify-end">
+                  <p className="max-w-[85%] rounded-2xl rounded-tr-sm bg-gradient-to-br from-[#65152D] to-[#E94336] px-3 py-1.5 text-xs font-medium text-white shadow-sm">
                     {m.text}
                   </p>
                 </div>
@@ -168,8 +172,10 @@ export function FloatingChat() {
                 <div
                   key={m.id}
                   className={cn(
-                    "max-w-[90%] rounded-xl rounded-tl-sm border px-3 py-2 text-xs leading-relaxed text-[#241A16]",
-                    m.role === "error" ? "border-[#D94332]/35 bg-[#D94332]/10" : "border-[#241A16]/10 bg-white",
+                    "animate-rise max-w-[92%] rounded-2xl rounded-tl-sm border px-3 py-2 text-xs leading-relaxed text-[#17151B] shadow-sm",
+                    m.role === "error"
+                      ? "border-[#E94336]/35 bg-[#E94336]/10"
+                      : "border-white/85 bg-white/90",
                   )}
                 >
                   <p className="whitespace-pre-wrap">{m.text}</p>
@@ -182,7 +188,7 @@ export function FloatingChat() {
                             key={id}
                             to={`/map?stall=${id}`}
                             onClick={() => setOpen(false)}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#FFF6DE] px-2 py-0.5 text-[10px] font-bold text-[#9E2424]"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#FFF8E9] px-2 py-0.5 text-[10px] font-bold text-[#65152D] ring-1 ring-[#65152D]/15"
                           >
                             <Icon name="pin" size={10} /> {s.name}
                           </Link>
@@ -195,14 +201,14 @@ export function FloatingChat() {
             )}
 
             {pending && (
-              <p className="inline-block rounded-xl border border-[#241A16]/10 bg-white px-3 py-1.5 text-[11px] text-[#78665A]">
-                Thinking…
-              </p>
+              <div className="animate-rise inline-flex items-center gap-2 rounded-2xl border border-white/85 bg-white/90 px-3 py-2 shadow-sm">
+                <TypingDots />
+              </div>
             )}
           </div>
 
-          {/* Small, elegant input */}
-          <form onSubmit={onSubmit} className="flex items-center gap-1.5 border-t border-[#241A16]/10 bg-white p-2">
+          {/* Clean Liquid Glass Input */}
+          <form onSubmit={onSubmit} className="flex items-center gap-1.5 border-t border-[#17151B]/8 bg-white/75 p-2 backdrop-blur-md">
             <label htmlFor="mini-chat-input" className="sr-only">
               Message COLOURS AI
             </label>
@@ -210,16 +216,16 @@ export function FloatingChat() {
               id="mini-chat-input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about food or stalls…"
+              placeholder="Ask about food, games or map…"
               enterKeyHint="send"
               autoComplete="off"
-              className="h-9 min-w-0 flex-1 rounded-xl border border-[#241A16]/12 bg-[#FFF6DE]/50 px-3 text-xs text-[#241A16] placeholder:text-[#78665A]/70 focus:border-[#F28C28] focus:outline-none"
+              className="h-9 min-w-0 flex-1 rounded-full border border-[#17151B]/12 bg-white/90 px-3.5 text-xs text-[#17151B] placeholder:text-[#6F687A]/75 focus:border-[#F0449B] focus:outline-none"
             />
             <button
               type="submit"
               disabled={!input.trim() || pending}
               aria-label="Send message"
-              className="tap grid size-9 shrink-0 place-items-center rounded-xl bg-[#D94332] text-white transition hover:bg-[#9E2424] disabled:opacity-45"
+              className="tap grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#F0449B] to-[#E94336] text-white shadow-sm transition hover:brightness-110 disabled:opacity-45"
             >
               <Icon name="send" size={14} />
             </button>
@@ -227,13 +233,13 @@ export function FloatingChat() {
         </section>
       )}
 
-      {/* Small circular chatbot button */}
+      {/* Compact Liquid Glass Floating Chatbot Orb */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Close AI chat" : "Open AI chat"}
         aria-expanded={open}
-        className="tap ml-auto grid size-10 place-items-center rounded-full border border-[#F5B82E]/50 bg-[#9E2424] text-white shadow-md transition hover:scale-105 hover:bg-[#7d1b1b] sm:size-11"
+        className="tap ml-auto grid size-11 place-items-center rounded-full border border-white/50 bg-gradient-to-br from-[#F0449B] via-[#E94336] to-[#FF8A25] text-white shadow-[0_14px_30px_-8px_rgba(240,68,155,0.65)] backdrop-blur-md transition duration-200 hover:scale-105"
       >
         <Icon name={open ? "close" : "sparkle"} size={18} />
       </button>
