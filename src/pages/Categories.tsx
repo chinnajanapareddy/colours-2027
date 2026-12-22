@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { officialFoodCategories, officialGameCategories, prohibitedGames, stalls } from "@/data";
 import { Link } from "@/lib/router";
 import { Icon } from "@/components/ui/Icon";
@@ -19,12 +19,12 @@ export default function Categories() {
     ).length;
 
   return (
-    <div className="min-h-screen bg-[#FFF6DE] text-[#241A16]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <PageHeader
         eyebrow="Official Auction Categories"
         title={
           <>
-            45 FOOD &amp; <span className="text-[#F5B82E]">25 GAME</span> CATEGORIES
+            45 FOOD &amp; <span className="text-[var(--gold)]">25 GAME</span> CATEGORIES
           </>
         }
       >
@@ -58,31 +58,31 @@ export default function Categories() {
           <div className="mb-12">
             <div className="mb-4 flex items-end justify-between">
               <div>
-                <p className="eyebrow text-[#D94332]">Fete – Food Stalls</p>
-                <h2 className="display-bold text-2xl text-[#241A16] sm:text-3xl">45 Official Food Categories</h2>
+                <p className="eyebrow text-[var(--primary)]">Fete – Food Stalls</p>
+                <h2 className="display-bold text-2xl text-[var(--text)] sm:text-3xl">45 Official Food Categories</h2>
               </div>
-              <Link to="/food" className="text-xs font-bold uppercase tracking-wider text-[#9E2424] hover:underline">
+              <Link to="/food" className="text-xs font-bold uppercase tracking-wider text-[var(--primary)] hover:underline">
                 View Food Stalls →
               </Link>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
               {foodCats.map((c) => {
                 const count = countForCategory(c.id, c.name);
                 return (
                   <Link
                     key={c.id}
                     to={`/stalls?cat=${c.id}`}
-                    className="group flex items-center gap-3 rounded-2xl border border-[#241A16]/10 bg-white p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#F28C28]"
+                    className="group flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--primary)]"
                   >
                     <img src={c.image} alt={c.name} loading="lazy" className="size-12 shrink-0 rounded-xl object-cover" />
                     <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#F28C28]">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--orange)]">
                         Food #{c.officialNumber}
                       </p>
-                      <h3 className="truncate font-display text-sm uppercase text-[#241A16] group-hover:text-[#9E2424]">
+                      <h3 className="truncate font-display text-sm uppercase text-[var(--text)] group-hover:text-[var(--primary)]">
                         {c.name}
                       </h3>
-                      <p className="text-[11px] text-[#78665A]">
+                      <p className="text-[11px] text-[var(--text-muted)]">
                         {count > 0 ? `${count} allocated` : "Proposed category"}
                       </p>
                     </div>
@@ -97,35 +97,35 @@ export default function Categories() {
           <div>
             <div className="mb-4 flex items-end justify-between">
               <div>
-                <p className="eyebrow text-[#7C3AED]">Fete – Game Stalls</p>
-                <h2 className="display-bold text-2xl text-[#241A16] sm:text-3xl">25 Approved Game Categories</h2>
+                <p className="eyebrow text-[var(--primary)]">Fete – Game Stalls</p>
+                <h2 className="display-bold text-2xl text-[var(--text)] sm:text-3xl">25 Approved Game Categories</h2>
               </div>
-              <Link to="/games" className="text-xs font-bold uppercase tracking-wider text-[#7C3AED] hover:underline">
+              <Link to="/games" className="text-xs font-bold uppercase tracking-wider text-[var(--primary)] hover:underline">
                 View Game Stalls →
               </Link>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
               {gameCats.map((c) => (
                 <Link
                   key={c.id}
                   to={`/games`}
-                  className="group flex items-center gap-3 rounded-2xl border border-[#7C3AED]/15 bg-white p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#7C3AED]"
+                  className="group flex items-center gap-3 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--primary)]"
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#7C3AED]/12 font-display text-base text-[#7C3AED]">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)]/12 font-display text-base text-[var(--primary)]">
                     {c.officialNumber}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#7C3AED]">Approved Game</p>
-                    <h3 className="truncate font-display text-sm uppercase text-[#241A16]">{c.name}</h3>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">Approved Game</p>
+                    <h3 className="truncate font-display text-sm uppercase text-[var(--text)]">{c.name}</h3>
                   </div>
                 </Link>
               ))}
             </div>
 
-            <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#9E2424]/25 bg-[#9E2424]/8 p-4 text-sm">
-              <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-[#9E2424]" />
-              <p className="text-[#241A16]">
-                <strong className="text-[#9E2424]">Prohibited Games (Excluded):</strong>{" "}
+            <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/8 p-4 text-sm">
+              <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-[var(--primary)]" />
+              <p className="text-[var(--text)]">
+                <strong className="text-[var(--primary)]">Prohibited Games (Excluded):</strong>{" "}
                 {prohibitedGames.join(", ")} are barred under COLOURS 2027 auction rules and cannot be selected or allocated.
               </p>
             </div>

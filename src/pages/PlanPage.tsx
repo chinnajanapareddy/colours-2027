@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { DayPlanner } from "@/components/plan/DayPlanner";
 import { PlanView } from "@/components/plan/PlanView";
 import { Icon } from "@/components/ui/Icon";
@@ -9,12 +9,12 @@ export default function PlanPage() {
   const plan = usePlan();
   const [open, setOpen] = useState(plan.items.length === 0);
   return (
-    <div className="min-h-screen bg-[#FFF6DE] text-[#241A16]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <PageHeader
         eyebrow="My Plan"
         title={
           <>
-            PLAN YOUR <span className="text-[#F5B82E]">FOOD CRAWL</span>
+            PLAN YOUR <span className="text-[var(--gold)]">FOOD CRAWL</span>
           </>
         }
       >

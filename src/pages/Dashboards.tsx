@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+﻿import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "@/lib/router";
 import { syncFestivalFromBackend } from "@/data";
 import { Button, PageHeader } from "@/components/ui/primitives";
 
 const API_BASE = (
   (import.meta.env.VITE_COLOURS_AI_URL as string | undefined)?.trim() ||
-  "https://colours-2027-api.vercel.app"
+  (import.meta.env.DEV ? "http://localhost:4000" : "")
 ).replace(/\/+$/, "");
 
 const TOKEN_KEY = "colours_admin_jwt";
+const REFRESH_TOKEN_KEY = "colours_admin_refresh";
 const PROFILE_KEY = "colours_admin_profile";
 
 const PROHIBITED_TERMS = ["dice", "cards", "lucky 7", "lucky-7", "lucky7", "colour ball", "color ball", "colour-ball"];
@@ -23,6 +24,7 @@ interface AdminProfile {
   id: string;
   email: string;
   full_name?: string;
+  phone?: string;
   role: string;
 }
 
@@ -159,15 +161,63 @@ interface ManagerRow {
   stallIds: string[];
 }
 
+let adminRefreshPromise: Promise<string> | null = null;
+
+function refreshAdminAccessToken(): Promise<string> {
+  if (adminRefreshPromise) return adminRefreshPromise;
+
+  adminRefreshPromise = (async () => {
+    const refreshToken = sessionStorage.getItem(REFRESH_TOKEN_KEY);
+    if (!refreshToken) throw new Error("Admin session expired. Please sign in again.");
+
+    const refreshRes = await fetch(`${API_BASE}/api/admin/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    });
+    const refreshed = (await refreshRes.json().catch(() => ({}))) as {
+      session?: { access_token?: string; refresh_token?: string };
+      profile?: AdminProfile;
+    };
+    if (
+      !refreshRes.ok ||
+      !refreshed.session?.access_token ||
+      !refreshed.session.refresh_token ||
+      refreshed.profile?.role !== "admin"
+    ) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+      sessionStorage.removeItem(PROFILE_KEY);
+      throw new Error("Admin session expired. Please sign in again.");
+    }
+
+    sessionStorage.setItem(TOKEN_KEY, refreshed.session.access_token);
+    sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshed.session.refresh_token);
+    sessionStorage.setItem(PROFILE_KEY, JSON.stringify(refreshed.profile));
+    return refreshed.session.access_token;
+  })().finally(() => {
+    adminRefreshPromise = null;
+  });
+
+  return adminRefreshPromise;
+}
+
 async function adminFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = sessionStorage.getItem(TOKEN_KEY);
+  let token = sessionStorage.getItem(TOKEN_KEY);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(init.headers as Record<string, string> | undefined),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  let res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  if (res.status === 401 && !path.startsWith("/api/admin/auth/")) {
+    const currentToken = sessionStorage.getItem(TOKEN_KEY);
+    token = currentToken && currentToken !== token ? currentToken : await refreshAdminAccessToken();
+    headers.Authorization = `Bearer ${token}`;
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  }
+
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error((json as { error?: string }).error || `Request failed (${res.status})`);
@@ -207,7 +257,10 @@ export function AdminDashboard() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
   const [tab, setTab] = useState<"stalls" | "categories" | "events" | "managers" | "system">("stalls");
@@ -246,8 +299,14 @@ export function AdminDashboard() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to load admin overview.";
       setErrorMsg(msg);
-      if (msg.toLowerCase().includes("token") || msg.includes("401") || msg.includes("403")) {
+      if (
+        msg.toLowerCase().includes("token") ||
+        msg.toLowerCase().includes("session") ||
+        msg.includes("401") ||
+        msg.includes("403")
+      ) {
         sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(REFRESH_TOKEN_KEY);
         sessionStorage.removeItem(PROFILE_KEY);
         setToken(null);
         setProfile(null);
@@ -261,28 +320,48 @@ export function AdminDashboard() {
     if (token) void loadAll();
   }, [token, loadAll]);
 
-  const handleLogin = async (e: FormEvent) => {
+  const handleAdminSignIn = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setAuthMessage(null);
     setAuthBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/api/auth/login`, {
+      const res = await fetch(`${API_BASE}/api/admin/auth/${totpSetup ? "setup-totp" : "login"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify(totpSetup
+          ? { email: email.trim(), password, secret: totpSetup.secret, code: totpCode.trim() }
+          : { email: email.trim(), password, ...(totpCode ? { code: totpCode.trim() } : {}) }),
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((json as { error?: string }).error || "Login failed.");
-      const userProfile = (json as { profile?: AdminProfile; user?: { id: string; email: string } }).profile;
-      const accessToken = (json as { session?: { access_token?: string } }).session?.access_token;
-      if (!accessToken || !userProfile || userProfile.role !== "admin") {
-        throw new Error("Access denied: Admin account credentials required.");
+      const json = (await res.json().catch(() => ({}))) as {
+        profile?: AdminProfile;
+        session?: { access_token?: string; refresh_token?: string };
+        totpSetupRequired?: boolean;
+        setup?: { secret: string; otpauthUri: string };
+        error?: string;
+      };
+      if (res.ok && json.totpSetupRequired && json.setup) {
+        setTotpSetup(json.setup);
+        setTotpCode("");
+        setAuthMessage("Add this account to an authenticator app, then enter its 6-digit code to finish setup.");
+        return;
       }
-      sessionStorage.setItem(TOKEN_KEY, accessToken);
-      sessionStorage.setItem(PROFILE_KEY, JSON.stringify(userProfile));
-      setToken(accessToken);
-      setProfile(userProfile);
-      setPassword("");
+      if (
+        !res.ok ||
+        !json.session?.access_token ||
+        !json.session.refresh_token ||
+        json.profile?.role !== "admin"
+      ) {
+        throw new Error(json.error || "Unable to sign in. Check your credentials and authenticator code.");
+      }
+
+      sessionStorage.setItem(TOKEN_KEY, json.session.access_token);
+      sessionStorage.setItem(REFRESH_TOKEN_KEY, json.session.refresh_token);
+      sessionStorage.setItem(PROFILE_KEY, JSON.stringify(json.profile));
+      setToken(json.session.access_token);
+      setProfile(json.profile);
+      setTotpCode("");
+      setTotpSetup(null);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
@@ -292,6 +371,7 @@ export function AdminDashboard() {
 
   const handleLogout = () => {
     sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(REFRESH_TOKEN_KEY);
     sessionStorage.removeItem(PROFILE_KEY);
     setToken(null);
     setProfile(null);
@@ -316,19 +396,19 @@ export function AdminDashboard() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-[#FFF6DE] pb-16">
+      <div className="min-h-screen bg-[var(--bg)] pb-16">
         <PageHeader
           eyebrow="Aditya University · Admin Control"
           title="COLOURS 2027 Admin Console"
         >
-          Sign in with your Supabase Admin account to manage 152 stalls, auction allocations, categories, menus, offers, events, managers, and AI verification.
+          Sign in with your administrator email, password, and authenticator code to manage the festival.
         </PageHeader>
         <div className="mx-auto mt-10 max-w-md px-4">
           <form
-            onSubmit={(e) => void handleLogin(e)}
-            className="rounded-3xl border border-[#241A16]/15 bg-white p-6 shadow-md space-y-4"
+            onSubmit={(e) => void handleAdminSignIn(e)}
+            className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-md space-y-4"
           >
-            <div className="flex items-center gap-2 text-sm font-extrabold text-[#9E2424]">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--primary)]">
               Admin Authentication Required
             </div>
             {authError && (
@@ -336,38 +416,68 @@ export function AdminDashboard() {
                 {authError}
               </div>
             )}
+            {authMessage && (
+              <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
+                {authMessage}
+              </p>
+            )}
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#78665A]">Admin Email</label>
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Administrator email</label>
               <input
                 type="email"
                 required
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@aditya.ac.in"
-                className="mt-1 w-full rounded-xl border border-[#241A16]/20 px-3 py-2.5 text-sm font-semibold focus:border-[#9E2424] focus:outline-none"
+                placeholder="admin@example.com"
+                disabled={authBusy}
+                className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm font-semibold focus:border-[#9E2424] focus:outline-none disabled:opacity-70"
               />
             </div>
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#78665A]">Password</label>
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Password</label>
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="mt-1 w-full rounded-xl border border-[#241A16]/20 px-3 py-2.5 text-sm font-semibold focus:border-[#9E2424] focus:outline-none"
+                disabled={authBusy}
+                className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm font-semibold focus:border-[#9E2424] focus:outline-none disabled:opacity-70"
               />
             </div>
+            {totpSetup && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                <p className="font-bold">Add this secret to your authenticator app</p>
+                <code className="mt-1 block break-all">{totpSetup.secret}</code>
+                <p className="mt-1 break-all">Setup URI: {totpSetup.otpauthUri}</p>
+              </div>
+            )}
+            <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">6-digit authenticator code</label>
+                <input
+                  type="text"
+                  required={Boolean(totpSetup)}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="••••••"
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm font-semibold tracking-[0.3em] focus:border-[#9E2424] focus:outline-none"
+                />
+            </div>
             <Button type="submit" tone="crimson" className="w-full" disabled={authBusy}>
-              {authBusy ? "Verifying Admin…" : "Sign In to Admin Console"}
+              {authBusy ? "Signing in…" : totpSetup ? "Enable Authenticator and Sign In" : "Sign In"}
             </Button>
-            <p className="text-[11px] leading-relaxed text-[#78665A]">
+            <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
               Stall Managers should use the dedicated{" "}
               <a
-                href="https://colours-2027-manager.vercel.app"
+                href="/manager/"
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-[#9E2424] underline"
+                className="font-bold text-[var(--primary)] underline"
               >
                 COLOURS 2027 Manager Portal
               </a>
@@ -380,16 +490,16 @@ export function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFF6DE] pb-20 text-[#241A16]">
+    <div className="min-h-screen bg-[var(--bg)] pb-20 text-[var(--text)]">
       <PageHeader
-        eyebrow={`Signed in as ${profile?.email ?? "Admin"} · Backend: ${API_BASE}`}
+        eyebrow={`Signed in as ${profile?.email || "Admin"} · Backend: ${API_BASE}`}
         title="COLOURS 2027 Admin Console"
       >
         Manage all 152 stalls, 45 Food + 25 Game categories, prohibited-game blocking, live menus, ground coordinates, events, managers, and Gemini AI grounding.
       </PageHeader>
 
       <div className="mx-auto mt-6 max-w-[1280px] space-y-6 px-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#241A16]/15 bg-white px-4 py-3 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
           <div className="flex flex-wrap gap-2">
             {(
               [
@@ -405,7 +515,7 @@ export function AdminDashboard() {
                 type="button"
                 onClick={() => setTab(k)}
                 className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                  tab === k ? "bg-[#9E2424] text-white" : "bg-[#FFF6DE] text-[#241A16] hover:bg-[#F5B82E]/30"
+                  tab === k ? "bg-[var(--primary)] text-white" : "bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--gold)]/30"
                 }`}
               >
                 {label}
@@ -456,18 +566,18 @@ export function AdminDashboard() {
         )}
 
         {loading && !overview ? (
-          <div className="rounded-3xl border border-[#241A16]/10 bg-white p-10 text-center text-sm font-bold text-[#78665A]">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center text-sm font-bold text-[var(--text-muted)]">
             Loading festival overview from backend…
           </div>
         ) : !overview ? null : tab === "stalls" ? (
           <div className="grid gap-6 lg:grid-cols-[0.95fr_1.35fr]">
-            <section className="rounded-3xl border border-[#241A16]/15 bg-white p-4 shadow-sm">
+            <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
               <div className="space-y-2.5">
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search stall #001–#152, name, vendor…"
-                  className="w-full rounded-xl border border-[#241A16]/20 px-3 py-2 text-xs font-semibold"
+                  className="w-full rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold"
                 />
                 <div className="flex flex-wrap gap-1.5">
                   {(["all", "confirmed", "pending_allocation"] as const).map((s) => (
@@ -476,7 +586,7 @@ export function AdminDashboard() {
                       type="button"
                       onClick={() => setStatusFilter(s)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                        statusFilter === s ? "bg-[#241A16] text-white" : "bg-[#FFF6DE] text-[#241A16]"
+                        statusFilter === s ? "bg-[#241A16] text-white" : "bg-[var(--bg)] text-[var(--text)]"
                       }`}
                     >
                       {s === "all" ? "All Status" : s === "confirmed" ? "Confirmed" : "Pending"}
@@ -488,14 +598,14 @@ export function AdminDashboard() {
                       type="button"
                       onClick={() => setSectionFilter(sec)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize ${
-                        sectionFilter === sec ? "bg-[#9E2424] text-white" : "bg-stone-100 text-[#241A16]"
+                        sectionFilter === sec ? "bg-[var(--primary)] text-white" : "bg-stone-100 text-[var(--text)]"
                       }`}
                     >
                       {sec}
                     </button>
                   ))}
                 </div>
-                <div className="text-[11px] font-bold text-[#78665A]">
+                <div className="text-[11px] font-bold text-[var(--text-muted)]">
                   Showing {filteredStalls.length} of {overview.stalls.length} stalls
                 </div>
               </div>
@@ -509,7 +619,7 @@ export function AdminDashboard() {
                       type="button"
                       onClick={() => setSelectedStallId(s.id)}
                       className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2.5 text-left transition ${
-                        active ? "bg-[#9E2424]/10 ring-1 ring-[#9E2424]" : "hover:bg-[#FFF6DE]/60"
+                        active ? "bg-[var(--primary)]/10 ring-1 ring-[#9E2424]" : "hover:bg-[var(--surface-2)]"
                       }`}
                     >
                       <div className="min-w-0">
@@ -519,7 +629,7 @@ export function AdminDashboard() {
                           </span>
                           <span className="truncate">{s.name}</span>
                         </div>
-                        <div className="mt-0.5 truncate text-[11px] text-[#78665A]">
+                        <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
                           {s.mainCategory.toUpperCase()} {s.subcategoryId ? `· ${s.subcategoryId}` : ""} ·{" "}
                           {s.coordinatesVerified ? "Verified pos" : "Provisional pos"}
                         </div>
@@ -624,10 +734,10 @@ function StatTile({
         ? "text-amber-800"
         : accent === "rose"
           ? "text-rose-800"
-          : "text-[#241A16]";
+          : "text-[var(--text)]";
   return (
-    <div className="rounded-2xl border border-[#241A16]/15 bg-white p-3.5 shadow-sm">
-      <div className="text-[11px] font-bold uppercase tracking-wider text-[#78665A]">{label}</div>
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-sm">
+      <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
       <div className={`mt-1 text-2xl font-black ${tone}`}>{value}</div>
     </div>
   );
@@ -733,15 +843,15 @@ function StallAllocationEditor({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#9E2424]">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--primary)]">
               Stall #{stall.stallNumber} · Slot {stall.slotId}
             </span>
-            <h2 className="font-display text-2xl text-[#241A16]">{stall.name}</h2>
+            <h2 className="font-display text-2xl text-[var(--text)]">{stall.name}</h2>
           </div>
-          <Link to={`/stall/${stall.id}`} className="text-xs font-bold text-[#9E2424] underline">
+          <Link to={`/stall/${stall.id}`} className="text-xs font-bold text-[var(--primary)] underline">
             Open Public Page →
           </Link>
         </div>
@@ -791,28 +901,28 @@ function StallAllocationEditor({
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-[11px] font-bold uppercase text-[#78665A]">Stall Name</label>
+              <label className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Stall Name</label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-[#241A16]/20 px-3 py-2 text-sm font-semibold"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-[#78665A]">Owner / Group</label>
+              <label className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Owner / Group</label>
               <input
                 value={vendor}
                 onChange={(e) => setVendor(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-[#241A16]/20 px-3 py-2 text-sm font-semibold"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold"
               />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="text-[11px] font-bold uppercase text-[#78665A]">Main Section</label>
+              <label className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Main Section</label>
               <select
                 value={mainCategory}
                 onChange={(e) => {
@@ -820,7 +930,7 @@ function StallAllocationEditor({
                   setMainCategory(next);
                   setSubcategoryId("");
                 }}
-                className="mt-1 w-full rounded-xl border border-[#241A16]/20 px-3 py-2 text-sm font-semibold"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold"
               >
                 <option value="unassigned">Unassigned</option>
                 <option value="food">Fete – Food Stalls</option>
@@ -828,11 +938,11 @@ function StallAllocationEditor({
               </select>
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-[#78665A]">Official Category</label>
+              <label className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Official Category</label>
               <select
                 value={subcategoryId}
                 onChange={(e) => setSubcategoryId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#241A16]/20 px-3 py-2 text-sm font-semibold"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold"
               >
                 <option value="">Pending Category</option>
                 {selectableSubcats.map((c) => (
@@ -843,13 +953,13 @@ function StallAllocationEditor({
               </select>
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-[#78665A]">Allocation Status</label>
+              <label className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Allocation Status</label>
               <select
                 value={allocationStatus}
                 onChange={(e) =>
                   setAllocationStatus(e.target.value as "confirmed" | "pending_allocation" | "suspended")
                 }
-                className="mt-1 w-full rounded-xl border border-[#241A16]/20 px-3 py-2 text-sm font-semibold"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold"
               >
                 <option value="pending_allocation">Pending Allocation</option>
                 <option value="confirmed">Confirmed Allocation</option>
@@ -868,7 +978,7 @@ function StallAllocationEditor({
                   value={gameName}
                   onChange={(e) => setGameName(e.target.value)}
                   placeholder="Game Name (e.g. VR Arena)"
-                  className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                  className="rounded-xl border border-stone-300 bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold"
                 />
                 <input
                   type="number"
@@ -876,13 +986,13 @@ function StallAllocationEditor({
                   value={gamePrice}
                   onChange={(e) => setGamePrice(e.target.value)}
                   placeholder="Participation Fee ₹"
-                  className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                  className="rounded-xl border border-stone-300 bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold"
                 />
                 <input
                   value={gameDuration}
                   onChange={(e) => setGameDuration(e.target.value)}
                   placeholder="Duration (optional)"
-                  className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                  className="rounded-xl border border-stone-300 bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold"
                 />
               </div>
               <textarea
@@ -890,7 +1000,7 @@ function StallAllocationEditor({
                 value={gameRules}
                 onChange={(e) => setGameRules(e.target.value)}
                 placeholder="Official game rules & eligibility"
-                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                className="w-full rounded-xl border border-stone-300 bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold"
               />
             </div>
           )}
@@ -900,9 +1010,9 @@ function StallAllocationEditor({
               value={image}
               onChange={(e) => setImage(e.target.value)}
               placeholder="Stall cover photograph URL"
-              className="rounded-xl border border-[#241A16]/20 px-3 py-2 text-xs font-semibold"
+              className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold"
             />
-            <label className="cursor-pointer rounded-xl border border-[#241A16]/20 bg-[#FFF6DE] px-3 py-2 text-xs font-extrabold hover:bg-[#F5B82E]/30">
+            <label className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs font-extrabold hover:bg-[var(--gold)]/30">
               Upload Stall Photo
               <input
                 type="file"
@@ -917,19 +1027,19 @@ function StallAllocationEditor({
             value={tagline}
             onChange={(e) => setTagline(e.target.value)}
             placeholder="Short tagline"
-            className="w-full rounded-xl border border-[#241A16]/20 px-3 py-2 text-xs font-semibold"
+            className="w-full rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold"
           />
           <textarea
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Full description"
-            className="w-full rounded-xl border border-[#241A16]/20 px-3 py-2 text-xs font-semibold"
+            className="w-full rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold"
           />
 
           <div className="rounded-2xl border border-stone-200 bg-stone-50 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-[#241A16]">Ground Map Coordinates</span>
+              <span className="text-xs font-extrabold text-[var(--text)]">Ground Map Coordinates</span>
               <label className="flex items-center gap-1.5 text-xs font-bold">
                 <input
                   type="checkbox"
@@ -944,30 +1054,30 @@ function StallAllocationEditor({
                 value={x}
                 onChange={(e) => setX(e.target.value)}
                 placeholder="SVG X"
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-semibold"
+                className="rounded-lg border border-stone-300 bg-[var(--surface)] px-2 py-1 text-xs font-semibold"
               />
               <input
                 value={y}
                 onChange={(e) => setY(e.target.value)}
                 placeholder="SVG Y"
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-semibold"
+                className="rounded-lg border border-stone-300 bg-[var(--surface)] px-2 py-1 text-xs font-semibold"
               />
               <input
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
                 placeholder="Lat"
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-semibold"
+                className="rounded-lg border border-stone-300 bg-[var(--surface)] px-2 py-1 text-xs font-semibold"
               />
               <input
                 value={lng}
                 onChange={(e) => setLng(e.target.value)}
                 placeholder="Lng"
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-semibold"
+                className="rounded-lg border border-stone-300 bg-[var(--surface)] px-2 py-1 text-xs font-semibold"
               />
               <select
                 value={side}
                 onChange={(e) => setSide(e.target.value)}
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-semibold"
+                className="rounded-lg border border-stone-300 bg-[var(--surface)] px-2 py-1 text-xs font-semibold"
               >
                 <option value="top">top</option>
                 <option value="right">right</option>
@@ -979,7 +1089,7 @@ function StallAllocationEditor({
                 value={zone}
                 onChange={(e) => setZone(e.target.value)}
                 placeholder="Zone"
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-semibold"
+                className="rounded-lg border border-stone-300 bg-[var(--surface)] px-2 py-1 text-xs font-semibold"
               />
             </div>
           </div>
@@ -990,7 +1100,7 @@ function StallAllocationEditor({
         </form>
       </section>
 
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h3 className="font-bold text-base">Menu Items ({menuItems.length})</h3>
         <form
           onSubmit={async (e) => {
@@ -1151,7 +1261,7 @@ function StallAllocationEditor({
         </div>
       </section>
 
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h3 className="font-bold text-base">Special Offers ({offers.length})</h3>
         <form
           onSubmit={async (e) => {
@@ -1209,7 +1319,7 @@ function StallAllocationEditor({
           {offers.map((o) => (
             <div key={o.id} className="flex items-center justify-between rounded-xl border border-stone-200 px-3 py-2">
               <span className="font-bold">
-                {o.title} — ₹{o.offerPrice} <s className="text-[#78665A]">₹{o.originalPrice}</s>
+                {o.title} — ₹{o.offerPrice} <s className="text-[var(--text-muted)]">₹{o.originalPrice}</s>
               </span>
               <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold">
                 {o.approvalStatus ?? "approved"}
@@ -1260,7 +1370,7 @@ function CategoriesTab({
         </div>
       </section>
 
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h3 className="font-bold text-base">Add Approved Food or Game Category</h3>
         <form
           onSubmit={async (e) => {
@@ -1333,17 +1443,17 @@ function CategoriesTab({
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+        <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
           <h3 className="font-bold text-base">Official Food Categories ({foodCats.length})</h3>
           <div className="mt-3 flex flex-wrap gap-2">
             {foodCats.map((c) => (
-              <span key={c.id} className="rounded-full bg-[#FFF6DE] px-3 py-1 text-xs font-bold text-[#241A16]">
+              <span key={c.id} className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold text-[var(--text)]">
                 {c.name}
               </span>
             ))}
           </div>
         </section>
-        <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+        <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
           <h3 className="font-bold text-base">Official Game Categories ({gameCats.length})</h3>
           <div className="mt-3 flex flex-wrap gap-2">
             {gameCats.map((c) => (
@@ -1379,7 +1489,7 @@ function EventsFacilitiesTab({
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm space-y-4">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm space-y-4">
         <h3 className="font-bold text-base">Festival Announcements ({overview.announcements.length})</h3>
         <form
           onSubmit={async (e) => {
@@ -1444,13 +1554,13 @@ function EventsFacilitiesTab({
                   Delete
                 </button>
               </div>
-              <p className="mt-1 text-[#78665A]">{a.body}</p>
+              <p className="mt-1 text-[var(--text-muted)]">{a.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm space-y-4">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm space-y-4">
         <h3 className="font-bold text-base">
           Facilities ({overview.facilities.length}) & Official Events ({overview.events.length})
         </h3>
@@ -1514,10 +1624,10 @@ function EventsFacilitiesTab({
             <div key={ev.id} className="flex items-center justify-between rounded-xl border border-stone-200 px-3 py-2">
               <div>
                 <span className="font-extrabold">{ev.title}</span>{" "}
-                <span className="rounded bg-[#FFF6DE] px-1.5 py-0.5 text-[10px] font-bold uppercase">
+                <span className="rounded bg-[var(--bg)] px-1.5 py-0.5 text-[10px] font-bold uppercase">
                   {ev.section || "general"}
                 </span>
-                <div className="text-[11px] text-[#78665A]">
+                <div className="text-[11px] text-[var(--text-muted)]">
                   {ev.venue} · {ev.timingConfirmed ? `${ev.startTime}–${ev.endTime}` : "Schedule Pending Confirmation"}
                 </div>
               </div>
@@ -1554,7 +1664,7 @@ function ManagersOffersTab({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h3 className="font-bold text-base">Create Stall Manager (Max 10 Stalls per Manager)</h3>
         <form
           onSubmit={async (e) => {
@@ -1627,9 +1737,9 @@ function ManagersOffersTab({
             <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div>
                 <div className="font-extrabold">
-                  {m.full_name || m.email} · <span className="text-[#78665A]">{m.email}</span>
+                  {m.full_name || m.email} · <span className="text-[var(--text-muted)]">{m.email}</span>
                 </div>
-                <div className="text-[11px] text-[#78665A]">
+                <div className="text-[11px] text-[var(--text-muted)]">
                   Assigned stalls ({m.stallIds.length}/10):{" "}
                   {m.stallIds
                     .map((id) => stalls.find((s) => s.id === id)?.name || id)
@@ -1701,7 +1811,7 @@ function ManagersOffersTab({
         </div>
       </section>
 
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h3 className="font-bold text-base">Offer Approvals ({offers.length})</h3>
         <div className="mt-3 divide-y divide-stone-200 text-xs">
           {offers.map((o) => (
@@ -1782,9 +1892,9 @@ function SystemTab({
 }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm space-y-3">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm space-y-3">
         <h3 className="font-bold text-base">Festival Verification & Auction Summary</h3>
-        <div className="rounded-2xl bg-[#FFF6DE] p-4 text-xs space-y-1.5">
+        <div className="rounded-2xl bg-[var(--bg)] p-4 text-xs space-y-1.5">
           <div>
             <strong>Festival:</strong> {overview.festival.name || "COLOURS 2027"} · {overview.festival.dates || "7–9 Jan 2027"}
           </div>
@@ -1826,9 +1936,9 @@ function SystemTab({
         </Button>
       </section>
 
-      <section className="rounded-3xl border border-[#241A16]/15 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h3 className="font-bold text-base">Gemini Multi-Agent Knowledge Telemetry</h3>
-        <p className="mt-1 text-xs text-[#78665A]">
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
           All four agents (Chat, Food Recommendation, Map, Day Plan) receive selective records from the live 152-stall
           festival knowledge cache and strictly refuse fabricated prices, timings, or prohibited games.
         </p>
@@ -1842,7 +1952,7 @@ function SystemTab({
 
 export function VendorDashboard() {
   return (
-    <div className="min-h-screen bg-[#FFF6DE] pb-16">
+    <div className="min-h-screen bg-[var(--bg)] pb-16">
       <PageHeader
         eyebrow="Dedicated Manager Application"
         title="COLOURS 2027 Manager Portal"
@@ -1850,16 +1960,16 @@ export function VendorDashboard() {
         Stall managers manage their assigned stalls, menus, dish photographs, pricing, and offers through the separate Manager Portal.
       </PageHeader>
       <div className="mx-auto mt-8 max-w-xl px-4">
-        <div className="rounded-3xl border border-[#241A16]/15 bg-white p-6 shadow-sm space-y-4">
-          <p className="text-sm text-[#78665A]">
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm space-y-4">
+          <p className="text-sm text-[var(--text-muted)]">
             For strict RBAC separation, manager logins and stall updates (up to 10 assigned stalls per manager) live on
             the dedicated Manager Portal application.
           </p>
           <a
-            href="https://colours-2027-manager.vercel.app"
+            href="/manager/"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-full bg-[#9E2424] px-5 py-2.5 text-sm font-extrabold text-white"
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--primary)] px-5 py-2.5 text-sm font-extrabold text-white"
           >
             Open COLOURS 2027 Manager Portal →
           </a>

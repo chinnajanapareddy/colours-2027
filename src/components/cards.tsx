@@ -1,8 +1,6 @@
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { favouritesStore, useFavourites } from "@/lib/favourites";
 import {
-  CATEGORY_COLOURS,
   categories,
   categoryById,
   discountPct,
@@ -24,6 +22,7 @@ import { Link } from "@/lib/router";
 import { planStore } from "@/lib/plan";
 import { Button, DataTag, DietMark } from "./ui/primitives";
 import { Icon } from "./ui/Icon";
+import { BlurCrossfadeIcon, ConfirmActionButton, useConfirmPulse } from "./ui/motion";
 import { toast } from "./ui/toast";
 
 /* ───────── Stall card (Warm Vibrant Street-Food Discovery) ───────── */
@@ -32,7 +31,6 @@ export function StallCard({ stall, className, delay = 0 }: { stall: Stall; class
   const offerCount = offersForStall(stall.id).length;
   const from = minPrice(stall.id);
   const diets = stallDiets(stall.id);
-  const [saved, setSaved] = useState(false);
   const isPending = stall.allocationStatus === "pending_allocation" || stall.status === "pending";
   const isGame = stall.mainCategory === "games";
 
@@ -41,7 +39,7 @@ export function StallCard({ stall, className, delay = 0 }: { stall: Stall; class
       style={{ animationDelay: `${delay}ms` }}
       className={cn("card-fest lift animate-rise group flex flex-col overflow-hidden", isPending && "opacity-90", className)}
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-[#641919]">
+      <div className="relative aspect-[4/3] overflow-hidden bg-[var(--surface-2)]">
         <Link to={`/stalls/${stall.id}`} aria-label={`Open ${stall.name}`} className="block size-full">
           <img
             src={stall.image}
@@ -50,44 +48,36 @@ export function StallCard({ stall, className, delay = 0 }: { stall: Stall; class
             decoding="async"
             className={cn("size-full object-cover transition-transform duration-700 group-hover:scale-105", isPending && "grayscale-[35%]")}
           />
-          <span className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#241A16]/75 to-transparent" />
+          <span className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#241914]/65 to-transparent" />
         </Link>
 
-        <span className="absolute left-3 top-3 rounded-xl bg-[#241A16]/85 px-2.5 py-1 text-xs font-bold text-[#FFF6DE] backdrop-blur-sm">
+        <span className="glass-chip absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold">
           Stall #{stallNumber(stall)}
         </span>
 
-        {!isPending && (
-          <button
-            type="button"
-            onClick={() => {
-              setSaved((v) => !v);
-              toast(saved ? `Removed ${stall.name}` : `Saved ${stall.name}`);
-            }}
-            aria-label={`Save ${stall.name}`}
-            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-[#241A16] shadow-sm transition hover:bg-[#F5B82E]"
-          >
-            <Icon name="heart" size={16} className={saved ? "fill-[#D94332] text-[#D94332]" : ""} />
-          </button>
-        )}
+        {!isPending && <FavouriteButton id={`stall:${stall.id}`} label={stall.name} className="absolute right-3 top-3" />}
 
         {isPending ? (
-          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#241A16]/85 px-2.5 py-1 text-[0.68rem] font-bold text-[#F5B82E] shadow">
+          <span className="glass-chip absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.68rem] font-bold text-[var(--text-muted)]">
             Pending Allocation
           </span>
+        ) : stall.allocationStatus === "confirmed" ? (
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[var(--success)] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
+            <Icon name="check" size={11} /> Confirmed
+          </span>
         ) : isGame ? (
-          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#7C3AED] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[var(--gold)] px-2.5 py-1 text-[0.68rem] font-bold text-[#241914] shadow">
             Game Stall
           </span>
         ) : (
           offerCount > 0 && (
-            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#D94332] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
+            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[var(--primary)] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
               <Icon name="tag" size={11} /> {offerCount} offer{offerCount > 1 ? "s" : ""}
             </span>
           )
         )}
         {stall.popular && !isPending && (
-          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#F5B82E] px-2.5 py-1 text-[0.68rem] font-bold text-[#241A16] shadow">
+          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-[var(--orange)] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
             <Icon name="flame" size={11} /> Popular
           </span>
         )}
@@ -95,7 +85,7 @@ export function StallCard({ stall, className, delay = 0 }: { stall: Stall; class
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className={cn("text-[0.68rem] font-bold uppercase tracking-wider", isGame ? "text-[#7C3AED]" : isPending ? "text-[#78665A]" : "text-[#F28C28]")}>
+          <span className={cn("text-[0.68rem] font-bold uppercase tracking-wider", isPending ? "text-[var(--text-muted)]" : isGame ? "text-[var(--gold)]" : "text-[var(--orange)]")}>
             {isPending ? "Auction Pending" : isGame ? cat?.name ?? "Game Arena" : cat?.name ?? "Street Kitchen"}
           </span>
           <span className="flex items-center gap-1.5">
@@ -105,35 +95,35 @@ export function StallCard({ stall, className, delay = 0 }: { stall: Stall; class
           </span>
         </div>
 
-        <h3 className="font-display text-xl uppercase leading-snug text-[#241A16]">
-          <Link to={`/stalls/${stall.id}`} className="transition hover:text-[#9E2424]">
+        <h3 className="font-serif text-xl font-bold leading-snug text-[var(--text)]">
+          <Link to={`/stalls/${stall.id}`} className="transition hover:text-[var(--primary)]">
             {stall.name}
           </Link>
         </h3>
-        <p className="mt-1 line-clamp-2 text-sm text-[#78665A]">{stall.tagline}</p>
+        <p className="mt-1 line-clamp-2 text-sm text-[var(--text-muted)]">{stall.tagline}</p>
 
-        <div className="mt-4 flex items-center justify-between border-t border-[#241A16]/10 pt-3">
+        <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3">
           <div>
             {isPending ? (
-              <span className="text-xs font-semibold text-[#78665A]">Awaiting allocation</span>
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Awaiting allocation</span>
             ) : from !== null ? (
-              <p className="text-sm font-bold text-[#241A16]">
-                <span className="text-xs font-medium text-[#78665A]">{isGame ? "Entry " : "From "}</span>
-                <span className="text-base text-[#9E2424]">{rupee(from)}</span>
+              <p className="text-sm font-bold text-[var(--text)]">
+                <span className="text-xs font-medium text-[var(--text-muted)]">{isGame ? "Entry " : "From "}</span>
+                <span className="text-base text-[var(--primary)]">{rupee(from)}</span>
               </p>
             ) : isGame ? (
-              <span className="text-xs font-semibold text-[#78665A]">Entry fee on arrival</span>
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Entry fee on arrival</span>
             ) : null}
           </div>
           <DataTag />
         </div>
 
         <div className="mt-3.5 grid grid-cols-2 gap-2">
-          <Button to={`/stalls/${stall.id}`} tone={isGame ? "ink" : "tomato"} size="sm">
+          <Button to={`/stalls/${stall.id}`} tone={isGame ? "gold" : "burgundy"} size="sm">
             {isPending ? "View Slot" : isGame ? "Game Info" : "View Menu"}
           </Button>
-          <Button to={`/map?stall=${stall.id}`} tone="cream" size="sm" icon="pin">
-            Find on Map
+          <Button to="/map" tone="cream" size="sm" icon="map">
+            Festival Map
           </Button>
         </div>
       </div>
@@ -149,24 +139,25 @@ export function dishOffer(item: MenuItem): Offer | undefined {
 
 export function DishCard({ item, delay = 0 }: { item: MenuItem; delay?: number }) {
   const stall = stallById(item.stallId);
+  const { confirmed, trigger } = useConfirmPulse(1800);
   if (!stall) return null;
   const offer = dishOffer(item);
   const photo = item.image || stall.image;
 
   return (
     <article style={{ animationDelay: `${delay}ms` }} className="card-fest lift animate-rise group flex flex-col overflow-hidden">
-      <Link to={`/stalls/${stall.id}`} className="relative block aspect-[16/10] overflow-hidden bg-[#641919]" aria-label={`${item.name} at ${stall.name}`}>
+      <Link to={`/stalls/${stall.id}?dish=${encodeURIComponent(item.id)}`} className="relative block aspect-[16/10] overflow-hidden bg-[var(--surface-2)]" aria-label={`${item.name} at ${stall.name}`}>
         <img src={photo} alt={item.name} loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-700 group-hover:scale-105" />
-        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[#241A16] shadow-sm">
+        <span className="glass-chip absolute left-3 top-3 rounded-full px-2.5 py-1 shadow-sm">
           <DietMark diet={item.diet} withLabel />
         </span>
         {offer && (
-          <span className="absolute right-3 top-3 rounded-full bg-[#D94332] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
+          <span className="absolute right-3 top-3 rounded-full bg-[var(--primary)] px-2.5 py-1 text-[0.68rem] font-bold text-white shadow">
             {offer.type}
           </span>
         )}
         {!item.available && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-[#241A16]/90 px-2.5 py-1 text-[0.68rem] font-bold text-[#F5B82E]">
+          <span className="absolute bottom-3 left-3 rounded-full bg-[#241914]/90 px-2.5 py-1 text-[0.68rem] font-bold text-[var(--gold)]">
             Sold out
           </span>
         )}
@@ -174,7 +165,7 @@ export function DishCard({ item, delay = 0 }: { item: MenuItem; delay?: number }
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[#FF8A25]">
+          <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[var(--orange)]">
             {item.section}
           </span>
           <div className="flex items-center gap-1.5">
@@ -184,37 +175,52 @@ export function DishCard({ item, delay = 0 }: { item: MenuItem; delay?: number }
         </div>
 
         <div className="flex items-start justify-between gap-3">
-          <h3 className="font-display text-lg uppercase leading-snug text-[#241A16]">{item.name}</h3>
+          <h3 className="font-serif text-lg font-bold leading-snug text-[var(--text)]">{item.name}</h3>
           <div className="shrink-0 text-right">
-            <p className="text-lg font-extrabold text-[#9E2424]">{rupee(item.price)}</p>
-            {offer && <p className="text-[0.7rem] font-bold text-[#D94332]">Offer {rupee(offer.offerPrice)}</p>}
+            <p className="text-lg font-extrabold text-[var(--primary)]">{rupee(item.price)}</p>
+            {offer && <p className="text-[0.7rem] font-bold text-[var(--success)]">Offer {rupee(offer.offerPrice)}</p>}
           </div>
         </div>
 
-        <p className="mt-1.5 text-sm text-[#78665A]">{item.description}</p>
+        <p className="mt-1.5 text-sm text-[var(--text-muted)]">{item.description}</p>
 
-        <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#78665A]">
-          <Icon name="store" size={14} className="text-[#F28C28]" />
-          <span className="font-bold text-[#241A16]">{stall.name}</span>
+        <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+          <Icon name="store" size={14} className="text-[var(--orange)]" />
+          <span className="font-bold text-[var(--text)]">{stall.name}</span>
           <span>· Stall {stallNumber(stall)}</span>
         </p>
 
         <div className="mt-4 grid grid-cols-[1fr_1fr_auto] gap-2">
-          <Button to={`/stalls/${stall.id}`} tone="tomato" size="sm">
+          <Button to={`/stalls/${stall.id}?dish=${encodeURIComponent(item.id)}`} tone="burgundy" size="sm">
             Menu
           </Button>
-          <Button to={`/map?stall=${stall.id}`} tone="cream" size="sm" icon="pin">
+          <Button to="/map" tone="cream" size="sm" icon="map">
             Map
           </Button>
-          <button
+          <motion.button
             type="button"
             disabled={!item.available}
-            aria-label={`Add ${item.name} to my plan`}
-            onClick={() => addDishToPlan(item)}
-            className="tap grid size-10 place-items-center rounded-xl bg-[#F5B82E] text-[#241A16] shadow-sm transition hover:bg-[#e7aa20] disabled:opacity-40"
+            whileTap={{ scale: 0.92 }}
+            animate={confirmed ? { scale: [1, 1.08, 1] } : { scale: 1 }}
+            transition={{ duration: 0.2 }}
+            aria-label={confirmed ? `${item.name} added to my plan` : `Add ${item.name} to my plan`}
+            onClick={() => {
+              trigger();
+              addDishToPlan(item);
+            }}
+            className={cn(
+              "tap grid size-11 place-items-center rounded-xl shadow-sm transition-colors duration-200 disabled:opacity-40",
+              confirmed
+                ? "bg-[var(--success)] text-white"
+                : "bg-[var(--gold)] text-[#241914] hover:brightness-105",
+            )}
           >
-            <Icon name="plus" size={17} stroke={2.6} />
-          </button>
+            <BlurCrossfadeIcon
+              stateKey={confirmed ? "added" : "add"}
+              name={confirmed ? "check" : "plus"}
+              size={18}
+            />
+          </motion.button>
         </div>
       </div>
     </article>
@@ -239,37 +245,57 @@ export function OfferCard({ offer, delay = 0 }: { offer: Offer; delay?: number }
   const pct = discountPct(offer);
   return (
     <article style={{ animationDelay: `${delay}ms` }} className="card-fest lift animate-rise group relative flex overflow-hidden sm:flex-col">
-      <div className="relative w-[38%] shrink-0 overflow-hidden bg-[#65152D] sm:aspect-[16/9] sm:w-auto">
+      <div className="relative w-[38%] shrink-0 overflow-hidden bg-[var(--primary)] sm:aspect-[16/9] sm:w-auto">
         <img src={offer.image} alt={offer.title} loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-700 group-hover:scale-105" />
-        <span className="absolute left-3 top-3 rounded-full bg-[#FFC928] px-3 py-1 text-xs font-extrabold text-[#17151B] shadow-md">
+        <span className="absolute left-3 top-3 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-extrabold text-[#241914] shadow-md">
           {pct}% OFF
         </span>
         <FavouriteButton id={`offer:${offer.id}`} label={offer.title} className="absolute right-2.5 top-2.5" />
       </div>
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <span className="self-start rounded-full bg-[#F28C28]/15 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-wider text-[#D94332]">
+        <span className="self-start rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-wider text-[var(--primary)]">
           {offer.type}
         </span>
-        <h3 className="mt-2 font-display text-lg uppercase leading-snug text-[#241A16] sm:text-xl">{offer.title}</h3>
-        <p className="mt-1 text-xs font-medium text-[#78665A]">
+        <h3 className="mt-2 font-serif text-lg font-bold leading-snug text-[var(--text)] sm:text-xl">{offer.title}</h3>
+        <p className="mt-1 text-xs font-medium text-[var(--text-muted)]">
           at{" "}
-          <Link to={`/stalls/${stall.id}`} className="font-bold text-[#9E2424] underline decoration-[#F28C28] underline-offset-2">
+          <Link to={`/stalls/${stall.id}`} className="font-bold text-[var(--primary)] underline decoration-[var(--gold)] underline-offset-2">
             {stall.name}
           </Link>{" "}
           · Stall {stallNumber(stall)}
         </p>
-        <p className="mt-2 text-sm text-[#78665A]">{offer.description}</p>
-        <div className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t border-[#241A16]/10 pt-3.5">
+        <p className="mt-2 text-sm text-[var(--text-muted)]">{offer.description}</p>
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t border-[var(--border)] pt-3.5">
           <div className="flex items-baseline gap-2">
-            <span className="font-display text-2xl text-[#9E2424]">{rupee(offer.offerPrice)}</span>
-            <span className="text-xs text-[#78665A] line-through">{rupee(offer.originalPrice)}</span>
+            <span className="font-serif text-2xl font-bold text-[var(--primary)]">{rupee(offer.offerPrice)}</span>
+            <span className="text-xs text-[var(--text-muted)] line-through">{rupee(offer.originalPrice)}</span>
           </div>
           <div className="flex flex-col items-end gap-1">
-            <span className="flex items-center gap-1 text-xs font-semibold text-[#78665A]">
+            <span className="flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)]">
               <Icon name="calendar" size={12} /> {formatOfferDates(offer)}
             </span>
             <DataTag />
           </div>
+        </div>
+        <div className="mt-3 flex items-center gap-2">
+          <ConfirmActionButton
+            idleLabel="Add Offer to Plan"
+            confirmedLabel="Added"
+            onAction={() => {
+              planStore.addItem({
+                activity: "Special Offer",
+                stallId: offer.stallId,
+                dishName: offer.title,
+                costPerPerson: offer.offerPrice,
+                durationMin: 30,
+              });
+              toast(`${offer.title} added to My Plan`);
+            }}
+            className="flex-1"
+          />
+          <Button to={`/stalls/${stall.id}`} tone="cream" size="sm">
+            Stall
+          </Button>
         </div>
       </div>
     </article>
@@ -279,13 +305,12 @@ export function OfferCard({ offer, delay = 0 }: { offer: Offer; delay?: number }
 /* ───────── Category tile ───────── */
 export function CategoryTile({ category, index = 0, size = "md" }: { category: Category; index?: number; size?: "md" | "lg" }) {
   const count = stalls.filter((s) => s.categoryIds.includes(category.id)).length;
-  const col = CATEGORY_COLOURS[category.id];
   return (
     <Link
       to={`/stalls?cat=${category.id}`}
       style={{ animationDelay: `${index * 50}ms` }}
       className={cn(
-        "lift tap animate-rise group relative isolate flex overflow-hidden rounded-3xl bg-[#641919] shadow-[0_14px_30px_-12px_rgba(100,25,25,0.32)]",
+        "lift tap animate-rise group relative isolate flex overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface-2)] shadow-[var(--shadow-card)]",
         size === "lg" ? "aspect-[4/3] sm:aspect-[5/4]" : "aspect-[4/3]",
       )}
     >
@@ -296,16 +321,13 @@ export function CategoryTile({ category, index = 0, size = "md" }: { category: C
         decoding="async"
         className="absolute inset-0 -z-10 size-full object-cover transition-transform duration-700 group-hover:scale-110"
       />
-      <span className="absolute inset-0 -z-10 bg-gradient-to-t from-[#241A16]/90 via-[#641919]/25 to-transparent" />
-      <span
-        className="absolute right-3 top-3 rounded-full px-2.5 py-0.5 text-[0.66rem] font-bold shadow"
-        style={{ background: col?.hex ?? "#F5B82E", color: col?.fg.includes("text-white") ? "#ffffff" : "#241A16" }}
-      >
+      <span className="absolute inset-0 -z-10 bg-gradient-to-t from-[#241914]/90 via-[#7A162E]/20 to-transparent" />
+      <span className="glass-chip absolute right-3 top-3 rounded-full px-2.5 py-0.5 text-[0.66rem] font-bold shadow">
         {count} stall{count > 1 ? "s" : ""}
       </span>
       <span className="mt-auto p-4 text-white">
-        <span className="block font-display text-xl uppercase leading-none">{category.short}</span>
-        {size === "lg" && <span className="mt-1 block text-xs text-[#FFF6DE]/85">{category.blurb}</span>}
+        <span className="block font-serif text-xl font-bold leading-none">{category.short}</span>
+        {size === "lg" && <span className="mt-1 block text-xs text-white/85">{category.blurb}</span>}
       </span>
     </Link>
   );
@@ -337,16 +359,29 @@ export function FavouriteButton({
         favouritesStore.toggle(id, label);
       }}
       className={cn(
-        "grid size-8 place-items-center rounded-full border backdrop-blur-md transition",
+        "grid size-11 place-items-center rounded-full border backdrop-blur-md transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
         loved
-          ? "border-[#F0449B] bg-[#F0449B] text-white shadow-[0_6px_14px_-4px_rgba(240,68,155,0.7)]"
-          : "border-white/50 bg-[#17151B]/55 text-white hover:bg-[#17151B]/80",
+          ? "border-[var(--primary)] bg-[var(--primary)] text-white shadow-md"
+          : "border-white/50 bg-[#241914]/55 text-white hover:bg-[#241914]/80",
         className,
       )}
     >
-      <svg viewBox="0 0 24 24" className="size-4" fill={loved ? "currentColor" : "none"} stroke="currentColor" strokeWidth={2.2}>
-        <path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.svg
+          key={loved ? "loved" : "idle"}
+          viewBox="0 0 24 24"
+          className="size-4.5"
+          fill={loved ? "currentColor" : "none"}
+          stroke="currentColor"
+          strokeWidth={2.2}
+          initial={{ opacity: 0, scale: 0.72, filter: "blur(3px)" }}
+          animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+          exit={{ opacity: 0, scale: 0.72, filter: "blur(3px)" }}
+          transition={{ duration: 0.16 }}
+        >
+          <path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z" strokeLinecap="round" strokeLinejoin="round" />
+        </motion.svg>
+      </AnimatePresence>
     </motion.button>
   );
 }

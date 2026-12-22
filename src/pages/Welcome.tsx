@@ -47,15 +47,15 @@ export default function Welcome() {
             <img src={adityaLogo} alt="Aditya University" className="h-10 w-auto object-contain sm:h-12" />
             <span className="hidden h-7 w-px bg-white/25 sm:block" />
             <div>
-              <p className="eyebrow text-[#F5B82E]">Aditya University Food Festival</p>
+              <p className="eyebrow text-[var(--gold)]">Aditya University Food Festival</p>
               <p className="font-display text-lg uppercase tracking-wide sm:text-xl">
-                COLOURS <span className="text-[#F5B82E]">’27</span>
+                COLOURS <span className="text-[var(--gold)]">’27</span>
               </p>
             </div>
           </div>
 
           <h1 className="display-bold text-[2.2rem] leading-[0.96] min-[390px]:text-4xl text-white sm:text-6xl lg:text-7xl">
-            <span className="text-[#F5B82E]">TASTE THE FESTIVAL.</span>
+            <span className="text-[var(--gold)]">TASTE THE FESTIVAL.</span>
             <br />
             FEEL THE FLAVOUR.
           </h1>
@@ -66,10 +66,10 @@ export default function Welcome() {
 
           <div className="mt-5 flex flex-wrap gap-4 text-xs font-medium text-[#FFF6DE] sm:mt-6 sm:gap-6 sm:text-sm">
             <span className="flex items-center gap-2">
-              <Icon name="calendar" size={16} className="text-[#F5B82E]" /> {festival.dates}
+              <Icon name="calendar" size={16} className="text-[var(--gold)]" /> {festival.dates}
             </span>
             <span className="flex items-center gap-2">
-              <Icon name="pin" size={16} className="text-[#F28C28]" /> Surampalem Campus
+              <Icon name="pin" size={16} className="text-[var(--orange)]" /> Surampalem Campus
             </span>
           </div>
 

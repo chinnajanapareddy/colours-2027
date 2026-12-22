@@ -1,15 +1,15 @@
 import { Router } from "express";
 import { loadFestivalContext } from "../ai/agents/context.js";
-import { supabaseConfigured } from "../config/env.js";
-import { getSupabasePublic } from "../db/supabase.js";
+import { query } from "../db/pool.js";
+import { getCentralEvents } from "../events/centralEvents.js";
 import { HttpError } from "../middleware/error.js";
 
 export const festivalRouter = Router();
 
 festivalRouter.get("/api/festival", async (_req, res, next) => {
   try {
-    const ctx = await loadFestivalContext();
-    res.json(ctx);
+    const [ctx, centralEvents] = await Promise.all([loadFestivalContext(), getCentralEvents()]);
+    res.json({ ...ctx, events: centralEvents.events, eventSource: centralEvents.source });
   } catch (err) {
     next(err);
   }
@@ -101,10 +101,10 @@ festivalRouter.get("/api/offers", async (_req, res, next) => {
 
 festivalRouter.get("/api/events", async (req, res, next) => {
   try {
-    const ctx = await loadFestivalContext();
+    const centralEvents = await getCentralEvents();
     const section = typeof req.query.section === "string" ? req.query.section : undefined;
-    const events = section ? ctx.events.filter((e) => e.section === section) : ctx.events;
-    res.json({ events });
+    const events = section ? centralEvents.events.filter((e) => e.section === section) : centralEvents.events;
+    res.json({ events, source: centralEvents.source });
   } catch (err) {
     next(err);
   }
@@ -156,19 +156,15 @@ festivalRouter.get("/api/map", async (_req, res, next) => {
       allocationStatus: s.allocationStatus,
     }));
 
-    if (!supabaseConfigured) {
-      return res.json({ stalls: ctx.stalls, slots: allSlots, facilities: ctx.facilities, stats: ctx.stats });
-    }
-    const sb = getSupabasePublic();
-    const [{ data: map }, { data: facilities }] = await Promise.all([
-      sb.from("ground_map").select("*").eq("id", "main").maybeSingle(),
-      sb.from("facilities").select("*").eq("status", "active"),
+    const [{ rows: maps }, { rows: facilities }] = await Promise.all([
+      query("SELECT * FROM ground_map WHERE id = 'main'"),
+      query("SELECT * FROM facilities WHERE status = 'active'"),
     ]);
     res.json({
-      map,
+      map: maps[0] ?? null,
       slots: allSlots,
       stalls: ctx.stalls,
-      facilities: facilities ?? ctx.facilities,
+      facilities: facilities.length ? facilities : ctx.facilities,
       stats: ctx.stats,
     });
   } catch (err) {

@@ -30,7 +30,10 @@ export interface OfficialEventItem {
   endTime: string;
   timingConfirmed?: boolean;
   feeInfo?: string;
+  registrationDeadline?: string;
+  image?: string;
   eligibility?: string;
+  rules?: string[];
 }
 
 export interface AnnouncementItem {

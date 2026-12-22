@@ -1,4 +1,4 @@
-import { categories } from "@/data";
+﻿import { categories } from "@/data";
 import { Icon } from "@/components/ui/Icon";
 import { Button, PageHeader } from "@/components/ui/primitives";
 
@@ -11,12 +11,12 @@ const STEPS: [string, string][] = [
 
 export default function Register() {
   return (
-    <div className="min-h-screen bg-[#FFF6DE] text-[#241A16]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <PageHeader
         eyebrow="Stall Information"
         title={
           <>
-            KITCHENS AT <span className="text-[#F5B82E]">COLOURS ’27</span>
+            KITCHENS AT <span className="text-[var(--gold)]">COLOURS ’27</span>
           </>
         }
       >
@@ -27,9 +27,9 @@ export default function Register() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(([t, b], i) => (
             <div key={t} className="card-fest p-5">
-              <span className="font-display text-3xl text-[#D94332]">{String(i + 1).padStart(2, "0")}</span>
+              <span className="font-display text-3xl text-[var(--primary)]">{String(i + 1).padStart(2, "0")}</span>
               <h2 className="mt-2 font-display text-xl uppercase">{t}</h2>
-              <p className="mt-2 text-sm text-[#78665A]">{b}</p>
+              <p className="mt-2 text-sm text-[var(--text-muted)]">{b}</p>
             </div>
           ))}
         </div>
@@ -37,15 +37,15 @@ export default function Register() {
         <div className="card-fest mt-8 p-6 sm:p-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="eyebrow text-[#D94332]">Available Cuisine Categories</p>
-              <p className="mt-2 text-sm text-[#78665A]">{categories.map((c) => c.name).join(" · ")}</p>
+              <p className="eyebrow text-[var(--primary)]">Available Cuisine Categories</p>
+              <p className="mt-2 text-sm text-[var(--text-muted)]">{categories.map((c) => c.name).join(" · ")}</p>
             </div>
             <Button to="/stalls" tone="tomato" icon="store" className="shrink-0">
               Browse Current Stalls
             </Button>
           </div>
-          <p className="mt-4 flex items-center gap-2 text-xs text-[#78665A]">
-            <Icon name="info" size={14} className="text-[#F28C28]" />
+          <p className="mt-4 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+            <Icon name="info" size={14} className="text-[var(--orange)]" />
             Assigned stall managers manage menus, prices and offers from the dedicated Manager Portal.
           </p>
         </div>

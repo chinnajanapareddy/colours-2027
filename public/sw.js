@@ -1,4 +1,4 @@
-const CACHE_NAME = "colours-2027-pillheader-v7";
+const CACHE_NAME = "colours-2027-liquid-warm-v8";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -50,7 +50,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Never cache private APIs, AI endpoints, auth, cross-origin Supabase requests, or large videos
+  // Never cache private APIs, AI endpoints, authentication, or large videos.
   if (isUnsafeToCache(url, req)) {
     return;
   }

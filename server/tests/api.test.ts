@@ -75,6 +75,12 @@ describe("COLOURS 2027 Express API", () => {
 
     const managerRes = await request(app).get("/api/manager/stalls");
     expect(managerRes.status).toBe(401);
+
+    const offerUpdateRes = await request(app).patch("/api/manager/offers/test-offer").send({ title: "Test" });
+    expect(offerUpdateRes.status).toBe(401);
+
+    const offerDeleteRes = await request(app).delete("/api/manager/offers/test-offer");
+    expect(offerDeleteRes.status).toBe(401);
   });
 
   it("returns 404 for removed vendor routes", async () => {
@@ -82,17 +88,64 @@ describe("COLOURS 2027 Express API", () => {
     expect(res.status).toBe(404);
   });
 
-  it("POST /agents/:agent validates request body and returns 503 when no AI keys are active", async () => {
+  it("serves grounded food results without a provider and returns 503 for freeform AI when no keys are active", async () => {
     const badRes = await request(app).post("/agents/chat").send({ message: "" });
     expect(badRes.status).toBe(400);
 
+    const groundedRes = await request(app).post("/agents/chat").send({
+      message: "Where are momos?",
+      history: [],
+    });
+    expect(groundedRes.status).toBe(200);
+    expect(groundedRes.body.type).toBe("food");
+    expect(groundedRes.body.cards).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "food", dishName: expect.any(String) }),
+    ]));
+
     const noKeyRes = await request(app).post("/agents/chat").send({
       agent: "chat",
-      message: "Where are momos?",
+      message: "Tell me a weather joke.",
       history: [],
     });
     expect(noKeyRes.status).toBe(503);
     expect(noKeyRes.body.code).toBe("AI_PROVIDER_UNAVAILABLE");
+  });
+
+  it("validates SSE agent requests and returns an SSE error event when AI is unavailable", async () => {
+    const badRes = await request(app).post("/agents/chat/stream").send({ message: "" });
+    expect(badRes.status).toBe(400);
+
+    const streamRes = await request(app).post("/agents/chat/stream").send({
+      message: "Tell me a weather joke.",
+      history: [],
+    });
+    expect(streamRes.headers["content-type"]).toContain("text/event-stream");
+    expect(streamRes.text).toContain("event: error");
+  });
+
+  it("validates and streams Day Plan requests with sanitized SSE errors", async () => {
+    const badRes = await request(app).post("/agents/dayplan/plan/stream").send({
+      date: "2027-01-07",
+      arrive: "21:00",
+      depart: "17:00",
+      budgetPerPerson: 300,
+      groupSize: 1,
+    });
+    expect(badRes.status).toBe(400);
+
+    const streamRes = await request(app).post("/agents/dayplan/plan/stream").send({
+      date: "2027-01-07",
+      arrive: "17:00",
+      depart: "21:00",
+      budgetPerPerson: 300,
+      groupSize: 1,
+      diet: "veg",
+      foodPreferences: ["momos"],
+      activityPreferences: ["popular"],
+    });
+    expect(streamRes.headers["content-type"]).toContain("text/event-stream");
+    expect(streamRes.text).toContain("event: error");
+    expect(streamRes.text).not.toContain("GEMINI_API_KEY");
   });
 
   it("enforces strict CORS allowlist and no-store cache control", async () => {

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+﻿import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { menuItems, stallById, stallMatches, stallNumber, stalls, CATEGORY_COLOURS } from "@/data";
 import { navigate, setQuery, useLocation, Link } from "@/lib/router";
-import { AGENTS, AgentNotConnectedError, aiConnected, askAgent, type AgentId, type AgentMeta } from "@/services/agents";
+import { AGENTS, AgentNotConnectedError, aiConnected, askAgent, type AgentCard, type AgentId, type AgentMeta } from "@/services/agents";
+import { ResponseCards } from "@/components/ai/ResponseCards";
 import { DishCard } from "@/components/cards";
 import { DayPlanner } from "@/components/plan/DayPlanner";
 import { PlanView } from "@/components/plan/PlanView";
@@ -15,6 +16,7 @@ interface Msg {
   id: number;
   role: "user" | "assistant" | "system" | "error";
   text: string;
+  cards?: AgentCard[];
   stallIds?: string[];
   links?: { to: string; label: string }[];
   retry?: string;
@@ -28,16 +30,16 @@ export default function AIPage() {
   const agent = AGENTS.find((a) => a.id === agentId)!;
 
   return (
-    <div className="min-h-screen bg-[#FFF8E9] pb-nav text-[#17151B] lg:pb-10">
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#17151B] via-[#65152D] to-[#17151B] pt-5 text-white sm:pt-7">
-        <div aria-hidden="true" className="pointer-events-none absolute -left-20 top-0 size-72 rounded-full bg-[#F0449B]/20 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 size-72 rounded-full bg-[#4263EB]/20 blur-3xl" />
+    <div className="min-h-screen bg-[var(--bg)] pb-nav text-[var(--text)] lg:pb-10">
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#5E0F22] via-[#7A162E] to-[#3B1714] pt-5 text-white sm:pt-7">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-20 top-0 size-72 rounded-full bg-[#E87A24]/15 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 size-72 rounded-full bg-[#D4A548]/15 blur-3xl" />
         <div className="wrap relative pb-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="eyebrow mb-0.5 text-[#FFC928]">COLOURS AI</p>
+              <p className="eyebrow mb-0.5 text-[var(--gold)]">COLOURS AI</p>
               <h1 className="display-bold text-2xl text-white sm:text-4xl">
-                ASK. DISCOVER. <span className="text-[#FFC928]">FEAST.</span>
+                ASK. DISCOVER. <span className="text-[var(--gold)]">FEAST.</span>
               </h1>
             </div>
             <StatusPill />
@@ -55,7 +57,7 @@ export default function AIPage() {
                   className={cn(
                     "tap flex min-w-[9.5rem] shrink-0 snap-start items-center gap-2.5 rounded-2xl border p-2.5 text-left backdrop-blur-md transition-all sm:min-w-0",
                     active
-                      ? "border-[#FFC928] bg-white/95 text-[#17151B] shadow-lg"
+                      ? "border-[#FFC928] bg-[var(--glass-bg-strong)] text-[var(--text)] shadow-lg"
                       : "border-white/20 bg-white/10 text-[#FFF8E9] hover:bg-white/18",
                   )}
                 >
@@ -73,7 +75,7 @@ export default function AIPage() {
             })}
           </div>
         </div>
-        <BrushDivider fill="#FFF6DE" className="-mt-4" />
+        <BrushDivider fill="var(--bg)" className="-mt-4" />
       </div>
 
       <div className="wrap pt-5">
@@ -88,7 +90,7 @@ function StatusPill() {
   const active = online && aiConnected;
   return (
     <p className="inline-flex items-center gap-2 rounded-full bg-[#241A16]/55 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur" role="status">
-      <span className={cn("size-2 rounded-full", active ? "bg-[#F5B82E]" : "bg-[#D94332]")} />
+      <span className={cn("size-2 rounded-full", active ? "bg-[var(--gold)]" : "bg-[var(--primary)]")} />
       {!online ? "Internet connection required" : aiConnected ? "Multi-agent backend live" : "Backend offline"}
     </p>
   );
@@ -113,6 +115,7 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
+  const [conversationId, setConversationId] = useState<string>();
   const [budget, setBudget] = useState<number | null>(null);
   const [diet, setDiet] = useState<"any" | "veg" | "nonveg">("any");
   const logRef = useRef<HTMLDivElement>(null);
@@ -134,12 +137,26 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
     try {
       const history = msgs
         .filter((m) => m.role === "user" || m.role === "assistant")
+        .slice(-10)
         .map((m) => ({ role: m.role as "user" | "assistant", content: m.text }));
+      const previousCards = [...msgs].reverse().find((m) => m.role === "assistant" && m.cards?.length)?.cards ?? [];
       const res = await askAgent(
-        { agent: agent.id, message, history, context: { budget, diet, selectedStallId: null } },
+        {
+          agent: agent.id,
+          message,
+          history,
+          conversationId,
+          context: {
+            budget,
+            diet,
+            selectedStallId: null,
+            previousResultIds: previousCards.map((card) => `${card.type}:${card.id}`).slice(0, 8),
+          },
+        },
         abort.current.signal,
       );
-      setMsgs((m) => [...m, { id: ++uid, role: "assistant", text: res.reply, stallIds: res.stallIds }]);
+      setConversationId(res.conversationId);
+      setMsgs((m) => [...m, { id: ++uid, role: "assistant", text: res.reply, cards: res.cards, stallIds: res.stallIds }]);
     } catch (e) {
       if (e instanceof AgentNotConnectedError) {
         const q = encodeURIComponent(message);
@@ -187,32 +204,32 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
           </div>
         </header>
 
-        <div ref={logRef} className="flex-1 space-y-2.5 overflow-y-auto bg-[#FFF6DE]/40 p-3.5 sm:p-4" role="log" aria-live="polite">
+        <div ref={logRef} className="flex-1 space-y-2.5 overflow-y-auto bg-[var(--bg)] p-3.5 sm:p-4" role="log" aria-live="polite">
           {msgs.length === 0 && (
             <div className="animate-rise">
-              <div className="max-w-[88%] rounded-xl rounded-tl-sm border border-[#241A16]/10 bg-white px-3.5 py-2.5 text-[13px] leading-relaxed text-[#241A16]">
-                Welcome to the <strong className="text-[#9E2424]">{agent.name}</strong>! {agent.blurb}
+              <div className="max-w-[88%] rounded-xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--text)]">
+                Welcome to the <strong className="text-[var(--primary)]">{agent.name}</strong>! {agent.blurb}
               </div>
               {!online && (
-                <p className="mt-2.5 flex max-w-[92%] gap-2 rounded-xl border border-[#D94332]/30 bg-[#FFF6DE] p-2.5 text-xs font-medium text-[#641919]">
-                  <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-[#D94332]" />
+                <p className="mt-2.5 flex max-w-[92%] gap-2 rounded-xl border border-[#D94332]/30 bg-[var(--bg)] p-2.5 text-xs font-medium text-[var(--primary)]">
+                  <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-[var(--primary)]" />
                   You&apos;re offline! AI assistants require an internet connection to query live festival data.
                 </p>
               )}
               {online && !aiConnected && (
-                <p className="mt-2.5 flex max-w-[92%] gap-2 rounded-xl border border-dashed border-[#F28C28]/40 bg-white p-2.5 text-xs text-[#78665A]">
-                  <Icon name="info" size={15} className="mt-0.5 shrink-0 text-[#F28C28]" />
+                <p className="mt-2.5 flex max-w-[92%] gap-2 rounded-xl border border-dashed border-[var(--primary)]/40 bg-[var(--surface)] p-2.5 text-xs text-[var(--text-muted)]">
+                  <Icon name="info" size={15} className="mt-0.5 shrink-0 text-[var(--orange)]" />
                   The interface is ready; connect the backend URL or AI keys to enable live responses.
                 </p>
               )}
-              <p className="mb-1.5 mt-4 text-[11px] font-bold uppercase tracking-wider text-[#78665A]">Try asking</p>
+              <p className="mb-1.5 mt-4 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Try asking</p>
               <div className="flex flex-wrap gap-1.5">
                 {agent.starters.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => send(s)}
-                    className="tap min-h-8 rounded-full border border-[#241A16]/12 bg-white px-3 text-left text-xs font-medium text-[#241A16] transition hover:border-[#F28C28] hover:bg-[#F5B82E]/20"
+                    className="tap min-h-8 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] hover:bg-[var(--gold)]/20"
                   >
                     {s}
                   </button>
@@ -225,13 +242,13 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
             <Bubble key={m.id} m={m} onRetry={send} />
           ))}
           {pending && (
-            <div className="animate-rise inline-flex items-center gap-2 rounded-2xl border border-white/85 bg-white/95 px-3.5 py-2.5 shadow-sm" aria-label="Assistant is typing">
+            <div className="animate-rise inline-flex items-center gap-2 rounded-2xl border border-white/85 bg-[var(--glass-bg-strong)] px-3.5 py-2.5 shadow-sm" aria-label="Assistant is typing">
               <TypingDots />
             </div>
           )}
         </div>
 
-        <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-[#241A16]/10 bg-white p-2.5">
+        <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-[var(--border)] bg-[var(--surface)] p-2.5">
           <label htmlFor="ai-input" className="sr-only">
             Message {agent.name}
           </label>
@@ -242,7 +259,7 @@ function ChatAgent({ agent }: { agent: AgentMeta }) {
             placeholder={agent.id === "map" ? "Ask for a stall or route…" : "Ask about food, stalls, offers…"}
             enterKeyHint="send"
             autoComplete="off"
-            className="min-h-10 min-w-0 flex-1 rounded-xl border border-[#241A16]/12 bg-[#FFF6DE]/50 px-3.5 text-[13px] text-[#241A16] placeholder:text-[#78665A]/70 focus:border-[#F28C28] focus:outline-none"
+            className="min-h-10 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-[13px] text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--primary)] focus:outline-none"
           />
           <Button type="submit" tone="tomato" className="size-10 shrink-0 !rounded-xl !px-0" aria-label="Send message" disabled={!text.trim() || pending}>
             <Icon name="send" size={15} />
@@ -263,27 +280,28 @@ function Bubble({ m, onRetry }: { m: Msg; onRetry: (t: string) => void }) {
   if (m.role === "user") {
     return (
       <div className="animate-pop flex justify-end">
-        <p className="max-w-[85%] rounded-xl rounded-tr-sm bg-[#9E2424] px-3.5 py-2 text-[13px] font-medium text-white">{m.text}</p>
+        <p className="max-w-[85%] rounded-xl rounded-tr-sm bg-[var(--primary)] px-3.5 py-2 text-[13px] font-medium text-white">{m.text}</p>
       </div>
     );
   }
-  const tone = m.role === "error" ? "border-[#D94332]/35 bg-[#D94332]/10" : "border-[#241A16]/10 bg-white";
+  const tone = m.role === "error" ? "border-[#D94332]/35 bg-[var(--primary)]/10" : "border-[var(--border)] bg-[var(--surface)]";
   return (
     <div className="animate-pop max-w-[90%]">
-      <div className={cn("rounded-xl rounded-tl-sm border px-3.5 py-2.5 text-[13px] leading-relaxed text-[#241A16]", tone)} role={m.role === "error" ? "alert" : undefined}>
+      <div className={cn("rounded-xl rounded-tl-sm border px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--text)]", tone)} role={m.role === "error" ? "alert" : undefined}>
         <p className="whitespace-pre-wrap">{m.text}</p>
         {m.stallIds && m.stallIds.length > 0 && (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {m.stallIds.map((id) => {
               const s = stallById(id);
               return s ? (
-                <Link key={id} to={`/map?stall=${id}`} className="tap inline-flex min-h-8 items-center gap-1 rounded-full bg-[#9E2424] px-3 text-xs font-bold text-white hover:bg-[#D94332]">
-                  <Icon name="pin" size={12} /> {s.name}
+                <Link key={id} to={`/stalls/${id}`} className="tap inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-white hover:bg-[var(--primary)]">
+                  <Icon name="store" size={12} /> {s.name}
                 </Link>
               ) : null;
             })}
           </div>
         )}
+        {m.cards && <ResponseCards cards={m.cards} />}
         {m.links && (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {m.links.map((l) => (
@@ -306,8 +324,8 @@ function Bubble({ m, onRetry }: { m: Msg; onRetry: (t: string) => void }) {
 function PanelShell({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
     <section className="card-fest p-5">
-      <h3 className="font-display text-xl uppercase leading-none text-[#241A16]">{title}</h3>
-      <p className="mt-1.5 text-xs text-[#78665A]">{note}</p>
+      <h3 className="font-display text-xl uppercase leading-none text-[var(--text)]">{title}</h3>
+      <p className="mt-1.5 text-xs text-[var(--text-muted)]">{note}</p>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -347,7 +365,7 @@ function RecommendPanel({
         <Chip active={diet === "nonveg"} tone="tomato" onClick={() => setDiet("nonveg")}>Non-veg</Chip>
       </div>
       <div className="space-y-4">
-        {picks.length === 0 ? <p className="text-sm text-[#78665A]">No dishes in that range.</p> : picks.map((m) => <DishCard key={m.id} item={m} />)}
+        {picks.length === 0 ? <p className="text-sm text-[var(--text-muted)]">No dishes in that range.</p> : picks.map((m) => <DishCard key={m.id} item={m} />)}
       </div>
       <Button to={`/stalls?view=dishes${budget ? `&budget=${budget}` : ""}${diet !== "any" ? `&diet=${diet}` : ""}`} tone="tomato" block className="mt-4" iconRight="arrow">
         See all matching dishes
@@ -360,7 +378,7 @@ function MapPanel() {
   const [q, setQ] = useState("");
   const list = stalls.filter((s) => stallMatches(s, q)).slice(0, 7);
   return (
-    <PanelShell title="Quick Map Jump" note="Select a stall to highlight it and draw the route from Main Entrance.">
+    <PanelShell title="Find a Stall" note="Open official stall details. Stall-specific map positions are pending approved mapping.">
       <label htmlFor="map-agent-q" className="sr-only">
         Search stalls
       </label>
@@ -369,7 +387,7 @@ function MapPanel() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Stall, dish or number…"
-        className="mb-3 min-h-11 w-full rounded-2xl border border-[#241A16]/12 bg-[#FFF6DE]/50 px-4 text-sm text-[#241A16] placeholder:text-[#78665A]/70 focus:border-[#F28C28] focus:outline-none"
+        className="mb-3 min-h-11 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--primary)] focus:outline-none"
       />
       <ul className="space-y-2">
         {list.map((s) => {
@@ -378,8 +396,8 @@ function MapPanel() {
             <li key={s.id}>
               <button
                 type="button"
-                onClick={() => navigate(`/map?stall=${s.id}`)}
-                className="tap flex min-h-12 w-full items-center gap-3 rounded-2xl border border-[#241A16]/10 bg-[#FFF6DE]/50 p-2 text-left text-[#241A16] transition hover:border-[#F28C28]"
+                onClick={() => navigate(`/stalls/${s.id}`)}
+                className="tap flex min-h-12 w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-2 text-left text-[var(--text)] transition hover:border-[var(--primary)]"
               >
                 <span
                   className="grid size-9 shrink-0 place-items-center rounded-xl text-xs font-bold"
@@ -388,12 +406,12 @@ function MapPanel() {
                   {stallNumber(s)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-bold">{s.name}</span>
-                <Icon name="route" size={16} className="text-[#D94332]" />
+                <Icon name="arrow" size={16} className="text-[var(--primary)]" />
               </button>
             </li>
           );
         })}
-        {list.length === 0 && <li className="text-sm text-[#78665A]">No stalls match.</li>}
+        {list.length === 0 && <li className="text-sm text-[var(--text-muted)]">No stalls match.</li>}
       </ul>
     </PanelShell>
   );
@@ -411,8 +429,8 @@ function ChatPanel() {
       <ul className="grid grid-cols-2 gap-2.5">
         {shortcuts.map(([label, to, icon]) => (
           <li key={label}>
-            <Link to={to} className="tap flex min-h-24 flex-col justify-between rounded-2xl border border-[#241A16]/10 bg-[#FFF6DE] p-3.5 text-sm font-bold text-[#241A16] transition hover:border-[#F28C28]">
-              <Icon name={icon} size={19} className="text-[#D94332]" />
+            <Link to={to} className="tap flex min-h-24 flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)]">
+              <Icon name={icon} size={19} className="text-[var(--primary)]" />
               {label}
             </Link>
           </li>

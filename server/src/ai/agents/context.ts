@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { festivalCache } from "../../cache/festivalCache.js";
-import { supabaseAdminConfigured, supabaseConfigured } from "../../config/env.js";
+import { databaseConfigured } from "../../config/env.js";
 import {
   ALL_OFFICIAL_CATEGORIES,
   ALL_OFFICIAL_EVENTS,
@@ -16,7 +16,7 @@ import {
   type MainStallCategory,
   type OfficialSection,
 } from "../../data/officialFestivalData.js";
-import { getSupabaseAdmin, getSupabasePublic } from "../../db/supabase.js";
+import { query } from "../../db/pool.js";
 import type { AgentId } from "./prompts.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -118,6 +118,9 @@ export interface FestivalContextData {
     participationType?: string;
     eligibility?: string;
     feeInfo?: string;
+    registrationDeadline?: string;
+    image?: string;
+    rules?: string[];
     timingConfirmed?: boolean;
     venue: string;
     dayIso: string;
@@ -446,37 +449,55 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
   const cached = festivalCache.get<FestivalContextData>();
   if (cached) return cached;
 
-  if (process.env.NODE_ENV === "test" || (!supabaseConfigured && !supabaseAdminConfigured)) {
+  if (process.env.NODE_ENV === "test") {
     const fallback = loadFallbackRaw();
     festivalCache.set(fallback);
     return fallback;
   }
+  if (!databaseConfigured) throw new Error("DATABASE_URL is not configured.");
 
-  try {
-    const sb = supabaseAdminConfigured ? getSupabaseAdmin() : getSupabasePublic();
-    const [festRes, catRes, stallRes, slotRes, menuRes, offerRes, eventRes, facRes, annRes] = await Promise.all([
-      sb.from("festival_config").select("*").limit(1).maybeSingle(),
-      sb.from("categories").select("*").order("sort_order"),
-      sb.from("stalls").select("*").in("status", ["active", "pending"]),
-      sb.from("map_slots").select("*").order("number"),
-      sb.from("menu_items").select("*"),
-      sb.from("offers").select("*").eq("approval_status", "approved"),
-      sb.from("events").select("*").neq("status", "cancelled"),
-      sb.from("facilities").select("*").eq("status", "active"),
-      sb.from("festival_announcements").select("*").eq("active", true).order("pinned", { ascending: false }),
-    ]);
-
-    if (!festRes.data || !stallRes.data?.length) {
+  const dateParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const datePart = (type: string) => dateParts.find((part) => part.type === type)?.value ?? "";
+  const today = `${datePart("year")}-${datePart("month")}-${datePart("day")}`;
+  const [festRes, catRes, stallRes, slotRes, menuRes, offerRes, eventRes, facRes, annRes] = await Promise.all([
+    query("SELECT * FROM festival_config ORDER BY id LIMIT 1"),
+    query<{
+      id: string;
+      name: string;
+      short: string;
+      blurb?: string;
+      image?: string;
+      section?: OfficialSection;
+      official_number?: number;
+      is_selectable?: boolean;
+      is_prohibited?: boolean;
+      is_official?: boolean;
+    }>("SELECT * FROM categories ORDER BY sort_order"),
+    query("SELECT * FROM stalls WHERE status = ANY($1::text[])", [["active", "pending"]]),
+    query("SELECT * FROM map_slots ORDER BY number"),
+    query("SELECT * FROM menu_items"),
+    query("SELECT * FROM offers WHERE approval_status = 'approved' AND valid_to >= $1", [today]),
+    query("SELECT * FROM events WHERE status <> 'cancelled'"),
+    query("SELECT * FROM facilities WHERE status = 'active'"),
+    query("SELECT * FROM festival_announcements WHERE active = true ORDER BY pinned DESC"),
+  ]);
+  const festival = festRes.rows[0];
+  if (!festival || !stallRes.rows.length) {
       const fallback = loadFallbackRaw();
       festivalCache.set(fallback);
       return fallback;
-    }
+  }
 
     const slotMap = new Map<
       string,
       { id: string; number: string; side: string; x: number; y: number; lat?: number | null; lng?: number | null; coordinatesVerified?: boolean; zone?: string }
     >(
-      (slotRes.data ?? []).map((s: any) => [
+      slotRes.rows.map((s: any) => [
         s.id,
         {
           id: s.id,
@@ -492,7 +513,7 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
       ]),
     );
 
-    const dbStalls: FestivalContextData["stalls"] = (stallRes.data ?? []).map((s: any) => {
+    const dbStalls: FestivalContextData["stalls"] = stallRes.rows.map((s: any) => {
       const sl = slotMap.get(s.slot_id);
       const isPending = s.allocation_status === "pending_allocation" || s.status === "pending";
       const num = pad3(s.stall_number ?? sl?.number ?? "0");
@@ -529,8 +550,8 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
     });
 
     const stalls = normalizeStallsTo152(dbStalls, slotMap);
-    const categories = mergeOfficialCategories(catRes.data ?? []);
-    const dbEvents: FestivalContextData["events"] = (eventRes.data ?? []).map((e: any) => ({
+    const categories = mergeOfficialCategories(catRes.rows);
+    const dbEvents: FestivalContextData["events"] = eventRes.rows.map((e: any) => ({
       id: e.id,
       slug: e.slug ?? undefined,
       title: e.title,
@@ -549,8 +570,8 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
     const events = mergeOfficialEvents(dbEvents);
 
     const announcements =
-      !annRes.error && annRes.data?.length
-        ? annRes.data.map((a: any) => ({
+      annRes.rows.length
+        ? annRes.rows.map((a: any) => ({
             id: a.id,
             title: a.title,
             body: a.body,
@@ -569,25 +590,25 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
 
     const snapshot: FestivalContextData = {
       festival: {
-        name: festRes.data.name || OFFICIAL_FESTIVAL_INFO.name,
-        institution: festRes.data.institution || OFFICIAL_FESTIVAL_INFO.institution,
-        event: festRes.data.event || OFFICIAL_FESTIVAL_INFO.event,
-        dates: festRes.data.dates || OFFICIAL_FESTIVAL_INFO.dates,
-        startDate: festRes.data.start_date || OFFICIAL_FESTIVAL_INFO.startDate,
-        endDate: festRes.data.end_date || OFFICIAL_FESTIVAL_INFO.endDate,
-        venue: festRes.data.venue || OFFICIAL_FESTIVAL_INFO.venue,
-        expectedParticipation: festRes.data.expected_participation || OFFICIAL_FESTIVAL_INFO.expectedParticipation,
+        name: festival.name || OFFICIAL_FESTIVAL_INFO.name,
+        institution: festival.institution || OFFICIAL_FESTIVAL_INFO.institution,
+        event: festival.event || OFFICIAL_FESTIVAL_INFO.event,
+        dates: festival.dates || OFFICIAL_FESTIVAL_INFO.dates,
+        startDate: festival.start_date || OFFICIAL_FESTIVAL_INFO.startDate,
+        endDate: festival.end_date || OFFICIAL_FESTIVAL_INFO.endDate,
+        venue: festival.venue || OFFICIAL_FESTIVAL_INFO.venue,
+        expectedParticipation: festival.expected_participation || OFFICIAL_FESTIVAL_INFO.expectedParticipation,
         sections: OFFICIAL_FESTIVAL_INFO.sections,
         totalStallSlots: 152,
-        centerLat: festRes.data.center_lat,
-        centerLng: festRes.data.center_lng,
-        mapZoom: festRes.data.map_zoom,
+        centerLat: festival.center_lat,
+        centerLng: festival.center_lng,
+        mapZoom: festival.map_zoom,
         auction: OFFICIAL_AUCTION_INFO,
       },
       categories,
       prohibitedGames: PROHIBITED_GAME_NAMES,
       stalls,
-      menuItems: (menuRes.data ?? []).map((m: any) => ({
+      menuItems: menuRes.rows.map((m: any) => ({
         id: m.id,
         stallId: m.stall_id,
         name: m.name,
@@ -601,7 +622,7 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
         popular: Boolean(m.popular),
         featured: Boolean(m.featured),
       })),
-      offers: (offerRes.data ?? []).map((o: any) => ({
+      offers: offerRes.rows.map((o: any) => ({
         id: o.id,
         stallId: o.stall_id,
         title: o.title,
@@ -614,7 +635,7 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
         image: o.image,
       })),
       events,
-      facilities: (facRes.data ?? []).map((f: any) => ({
+      facilities: facRes.rows.map((f: any) => ({
         id: f.id,
         name: f.name,
         type: f.type,
@@ -634,9 +655,6 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
 
     festivalCache.set(snapshot);
     return snapshot;
-  } catch {
-    return loadFallbackRaw();
-  }
 }
 
 /**

@@ -1,0 +1,79 @@
+const ACCESS_TOKEN_KEY = "colours_manager_access";
+const REFRESH_TOKEN_KEY = "colours_manager_refresh";
+
+const rawApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.trim() ?? "";
+const API_BASE = (rawApiBase || (import.meta.env.DEV ? "http://localhost:4000" : "")).replace(/\/+$/, "");
+
+interface SessionResponse {
+  session?: { access_token?: string; refresh_token?: string };
+  profile?: { role?: string };
+  error?: string;
+}
+
+function saveSession(session: SessionResponse["session"]): void {
+  if (!session?.access_token || !session.refresh_token) {
+    throw new Error("The server returned an invalid session.");
+  }
+  localStorage.setItem(ACCESS_TOKEN_KEY, session.access_token);
+  localStorage.setItem(REFRESH_TOKEN_KEY, session.refresh_token);
+}
+
+export function getAccessToken(): string | null {
+  return localStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+export async function refreshAccessToken(): Promise<string> {
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+  if (!refreshToken) throw new Error("Session expired. Please sign in again.");
+  const response = await fetch(`${API_BASE}/api/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  });
+  const result = await response.json() as SessionResponse;
+  if (!response.ok || !result.session?.access_token || !result.session.refresh_token) {
+    clearSession();
+    throw new Error(result.error ?? "Session expired. Please sign in again.");
+  }
+  saveSession(result.session);
+  return result.session.access_token;
+}
+
+export function clearSession(): void {
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
+export async function managerSignIn(email: string, password: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const result = await response.json() as SessionResponse;
+  if (!response.ok) throw new Error(result.error ?? "Unable to sign in.");
+  if (result.profile?.role !== "manager") {
+    throw new Error("Access denied: this portal is exclusively for assigned Stall Managers.");
+  }
+  saveSession(result.session);
+}
+
+export async function managerSignOut(): Promise<void> {
+  const accessToken = getAccessToken();
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+  try {
+    if (accessToken && refreshToken && API_BASE) {
+      const response = await fetch(`${API_BASE}/api/auth/logout`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!response.ok) throw new Error("Unable to end the current session.");
+    }
+  } finally {
+    clearSession();
+  }
+}

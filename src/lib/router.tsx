@@ -7,7 +7,11 @@ import { cn } from "@/utils/cn";
  * (the production build is a single static index.html).
  */
 
-const KNOWN = ["welcome", "stalls", "map", "offers", "register", "about", "contact", "categories", "plan", "ai", "vendor", "admin"];
+const KNOWN = [
+  "welcome", "stalls", "food", "games", "sports", "culturals", "creo", "events",
+  "search", "map", "offers", "register", "about", "contact", "categories", "plan",
+  "ai", "profile", "favorites", "more", "vendor", "admin",
+];
 
 // Bridge: a direct visit to a legacy path URL (e.g. /stalls?q=momos or /about#contact) → hash route.
 (function bridgeLegacyUrl() {

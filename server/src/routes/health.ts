@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { aiRegistry } from "../ai/registry.js";
-import { supabaseAdminConfigured, supabaseConfigured } from "../config/env.js";
+import { databaseConfigured } from "../config/env.js";
 
 export const healthRouter = Router();
 
@@ -12,9 +12,8 @@ healthRouter.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "colours-2027-server",
-    supabase: {
-      configured: supabaseConfigured,
-      adminConfigured: supabaseAdminConfigured,
+    database: {
+      configured: databaseConfigured,
     },
     ai: {
       totalCatalogProviders: providers.length,

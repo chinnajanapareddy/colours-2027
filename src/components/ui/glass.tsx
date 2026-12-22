@@ -15,14 +15,14 @@ export function GlassSurface({
 }) {
   const cls =
     variant === "dark"
-      ? "glass-dark text-white"
+      ? "glass-dark text-[var(--text)]"
       : variant === "burgundy"
         ? "glass-burgundy text-white"
         : variant === "light"
-          ? "glass-light text-[#17151B]"
+          ? "glass-light text-[var(--text)]"
           : variant === "chip"
-            ? "glass-chip text-[#17151B]"
-            : "glass-white text-[#17151B]";
+            ? "glass-chip text-[var(--text)]"
+            : "glass-white text-[var(--text)]";
 
   return <div className={cn("relative overflow-hidden", cls, className)}>{children}</div>;
 }
@@ -133,5 +133,94 @@ export function HamburgerMorph({ open, className }: { open: boolean; className?:
         style={{ transformOrigin: "12px 12px" }}
       />
     </svg>
+  );
+}
+
+
+/* Reusable Liquid Glass Component System */
+export function GlassHeader({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("glass-surface relative overflow-hidden rounded-full", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function GlassNavigation({ className, children, label = "Navigation" }: { className?: string; children: ReactNode; label?: string }) {
+  return (
+    <nav aria-label={label} className={cn("flex items-center gap-1", className)}>
+      {children}
+    </nav>
+  );
+}
+
+export function GlassCard({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("glass-surface rounded-3xl p-4 sm:p-5", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function GlassSearch({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("glass-surface flex items-center gap-2 rounded-full p-1.5", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function GlassModal({ className, children, label }: { className?: string; children: ReactNode; label: string }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={label} className={cn("glass-surface rounded-3xl p-6", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function GlassDrawer({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("glass-surface flex flex-col overflow-y-auto rounded-3xl p-5", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function GlassBottomNavigation({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <nav aria-label="Primary" className={cn("glass-surface fixed inset-x-2.5 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-full p-1 lg:hidden", className)}>
+      {children}
+    </nav>
+  );
+}
+
+export function GlassFloatingButton({
+  className,
+  children,
+  onClick,
+  label,
+}: {
+  className?: string;
+  children: ReactNode;
+  onClick?: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={cn("tap glass-surface grid size-10 place-items-center rounded-full transition hover:scale-105", className)}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function GlassFilterBar({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("glass-surface flex flex-col gap-2.5 rounded-3xl p-3.5", className)}>
+      {children}
+    </div>
   );
 }

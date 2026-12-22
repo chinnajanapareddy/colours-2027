@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import {
   confirmedStalls,
   officialFoodCategories,
@@ -44,12 +44,12 @@ export default function FoodStalls() {
   }, [confirmedFood, q, selectedCat, diet, foodCats]);
 
   return (
-    <div className="min-h-screen bg-[#FFF6DE] text-[#241A16]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <PageHeader
         eyebrow="Fete – Food Stalls"
         title={
           <>
-            45 FOOD <span className="text-[#F5B82E]">CATEGORIES</span> &amp; STALLS
+            45 FOOD <span className="text-[var(--gold)]">CATEGORIES</span> &amp; STALLS
           </>
         }
       >
@@ -57,16 +57,16 @@ export default function FoodStalls() {
       </PageHeader>
 
       <section className="wrap py-8 sm:py-12">
-        <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-[#241A16]/10 sm:p-6">
+        <div className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--border)] sm:p-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative flex-1">
-              <Icon name="search" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#78665A]" />
+              <Icon name="search" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search biryani, dosa, momos, chai, stall #027…"
-                className="min-h-11 w-full rounded-xl border border-[#241A16]/15 bg-[#FFF6DE]/50 pl-10 pr-4 text-sm text-[#241A16] placeholder:text-[#78665A]/70 focus:border-[#D94332] focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[#D94332] focus:outline-none"
               />
             </div>
             <div className="flex flex-wrap gap-2">
@@ -81,8 +81,8 @@ export default function FoodStalls() {
             </div>
           </div>
 
-          <div className="mt-5 border-t border-[#241A16]/10 pt-4">
-            <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#9E2424]">
+          <div className="mt-5 border-t border-[var(--border)] pt-4">
+            <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
               45 Official Food Auction Categories (Click to Filter)
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -90,7 +90,7 @@ export default function FoodStalls() {
                 type="button"
                 onClick={() => setSelectedCat("all")}
                 className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                  selectedCat === "all" ? "bg-[#9E2424] text-white" : "bg-[#FFF6DE] text-[#241A16] hover:bg-[#F5B82E]/40"
+                  selectedCat === "all" ? "bg-[var(--primary)] text-white" : "bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--gold)]/40"
                 }`}
               >
                 All Categories ({confirmedFood.length} Confirmed Stalls)
@@ -101,7 +101,7 @@ export default function FoodStalls() {
                   type="button"
                   onClick={() => setSelectedCat(c.id)}
                   className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-                    selectedCat === c.id ? "bg-[#D94332] text-white" : "bg-[#FFF6DE] text-[#241A16]/85 hover:bg-[#F28C28]/25"
+                    selectedCat === c.id ? "bg-[var(--primary)] text-white" : "bg-[var(--bg)] text-[var(--text)]/85 hover:bg-[#F28C28]/25"
                   }`}
                 >
                   {c.officialNumber}. {c.name}
@@ -112,7 +112,7 @@ export default function FoodStalls() {
         </div>
 
         <div className="mt-8 flex items-center justify-between gap-3">
-          <h2 className="display-bold text-2xl text-[#241A16] sm:text-3xl">
+          <h2 className="display-bold text-2xl text-[var(--text)] sm:text-3xl">
             {selectedCat === "all"
               ? `Confirmed Food Stalls (${filtered.length})`
               : `${foodCats.find((c) => c.id === selectedCat)?.name ?? "Category"} (${filtered.length} Allocated)`}
@@ -144,25 +144,25 @@ export default function FoodStalls() {
         )}
 
         {showPending && (
-          <div className="mt-10 rounded-3xl border border-[#241A16]/10 bg-white p-6">
-            <h3 className="font-display text-xl uppercase text-[#241A16]">
+          <div className="mt-10 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
+            <h3 className="font-display text-xl uppercase text-[var(--text)]">
               Pending Allocation Slots ({pendingStalls().length} of {stalls.length} Total Stalls)
             </h3>
-            <p className="mt-1 text-sm text-[#78665A]">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Showing first 24 pending auction slots. Admins allocate confirmed categories, stall names, and photos after the 16–17 Dec 2026 auction.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">
               {pendingSlots.map((p) => (
-                <div key={p.id} className="rounded-2xl bg-[#FFF6DE] p-3 text-center">
-                  <p className="font-display text-lg text-[#9E2424]">#{p.stallNumber}</p>
-                  <p className="text-[11px] font-semibold text-[#78665A]">Pending</p>
+                <div key={p.id} className="rounded-2xl bg-[var(--bg)] p-3 text-center">
+                  <p className="font-display text-lg text-[var(--primary)]">#{p.stallNumber}</p>
+                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">Pending</p>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#641919] p-5 text-white">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[var(--primary)] p-5 text-white">
           <p className="text-sm text-[#FFF6DE]/90">
             Active Food Offers: <strong>{confirmedFood.filter((s) => offersForStall(s.id).length > 0).length}</strong> kitchens · Starting from{" "}
             <strong>{rupee(Math.min(...confirmedFood.map((s) => minPrice(s.id) ?? 999)))}</strong>

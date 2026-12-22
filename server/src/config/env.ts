@@ -25,11 +25,20 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
-  CORS_PREVIEW_REGEX: z.string().default(""),
 
-  SUPABASE_URL: z.string().default(""),
-  SUPABASE_ANON_KEY: z.string().default(""),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().default(""),
+  DATABASE_URL: z.string().default(""),
+  SOURCE_SUPABASE_DATABASE_URL: z.string().default(""),
+  SOURCE_SUPABASE_URL: z.string().default(""),
+  CENTRAL_EVENTS_URL: z.string().url().default(
+    "https://backend.digitalservices.adityauniversity.in/api/central-events?typeCode=COLORS&academicYear=2026-2027&limit=100",
+  ),
+  CENTRAL_EVENTS_ASSET_ORIGIN: z.string().url().default("https://colours.adityauniversity.in"),
+  JWT_SECRET: z.string().default("change-me-local-only-change-before-production"),
+  MEDIA_DIR: z.string().default("./uploads"),
+  PUBLIC_API_URL: z.string().default(""),
+  ADMIN_INITIAL_EMAIL: z.string().default(""),
+  ADMIN_INITIAL_PASSWORD: z.string().default(""),
+  ADMIN_INITIAL_NAME: z.string().default("Festival Administrator"),
 
   AI_DEFAULT_TIMEOUT_MS: z.coerce.number().int().positive().default(25000),
   AI_MAX_TOTAL_TIME_MS: z.coerce.number().int().positive().default(50000),
@@ -88,6 +97,15 @@ const EnvSchema = z.object({
   FAL_API_KEY: z.string().optional(),
 
   CUSTOM_AI_PROVIDERS: z.string().optional(),
+}).superRefine((config, ctx) => {
+  if (config.NODE_ENV === "production") {
+    if (!config.DATABASE_URL) {
+      ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "DATABASE_URL is required in production." });
+    }
+    if (config.JWT_SECRET.length < 32 || config.JWT_SECRET.startsWith("change-me-")) {
+      ctx.addIssue({ code: "custom", path: ["JWT_SECRET"], message: "Set a unique JWT_SECRET of at least 32 characters." });
+    }
+  }
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -109,5 +127,4 @@ export function parseCustomProviders(raw?: string): CustomProviderInput[] {
 }
 
 export const env = loadEnv();
-export const supabaseConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
-export const supabaseAdminConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+export const databaseConfigured = Boolean(env.DATABASE_URL);

@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { supabaseAdminConfigured, supabaseConfigured } from "../config/env.js";
-import { getSupabaseAdmin, getSupabaseForUser, getSupabasePublic } from "../db/supabase.js";
+import { query } from "../db/pool.js";
+import { verifyAccessToken } from "../auth/tokens.js";
 
 export type UserRole = "user" | "manager" | "admin";
 export type AccountStatus = "active" | "suspended";
@@ -11,6 +11,9 @@ export interface AuthenticatedUser {
   role: UserRole;
   status: AccountStatus;
   fullName: string;
+  phone: string | null;
+  phoneConfirmed: boolean;
+  otpAuthenticated: boolean;
   accessToken: string;
 }
 
@@ -24,7 +27,7 @@ declare global {
 
 export async function optionalAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ") || !supabaseConfigured) {
+  if (!header?.startsWith("Bearer ")) {
     return next();
   }
 
@@ -32,31 +35,43 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
   if (!token) return next();
 
   try {
-    const sb = getSupabasePublic();
-    const { data, error } = await sb.auth.getUser(token);
-    if (error || !data.user) return next();
-
-    const profileClient = supabaseAdminConfigured ? getSupabaseAdmin() : getSupabaseForUser(token);
-    const { data: profile } = await profileClient
-      .from("profiles")
-      .select("role, status, full_name, email")
-      .eq("id", data.user.id)
-      .maybeSingle();
-
-    const rawRole = profile?.role;
+    const claims = verifyAccessToken(token);
+    if (!claims) return next();
+    const result = await query<{
+      id: string;
+      email: string;
+      full_name: string;
+      role: string;
+      status: string;
+      mobile: string | null;
+      phone_confirmed_at: string | null;
+      totp_enabled: boolean;
+    }>(
+      `SELECT p.id, p.email, p.full_name, p.role, p.status, p.mobile,
+              u.phone_confirmed_at, u.totp_enabled
+       FROM profiles p JOIN app_users u ON u.id = p.id WHERE p.id = $1`,
+      [claims.userId],
+    );
+    const profile = result.rows[0];
+    if (!profile) return next();
+    const rawRole = profile.role;
     const role: UserRole = rawRole === "admin" || rawRole === "manager" ? rawRole : "user";
     const status: AccountStatus = profile?.status === "suspended" ? "suspended" : "active";
 
     req.user = {
-      id: data.user.id,
-      email: profile?.email ?? data.user.email ?? "",
+      id: profile.id,
+      email: profile.email,
       role,
       status,
-      fullName: profile?.full_name ?? "",
+      fullName: profile.full_name,
+      phone: profile.mobile,
+      phoneConfirmed: Boolean(profile.phone_confirmed_at),
+      otpAuthenticated: role === "admin" && profile.totp_enabled && claims.adminTotpVerified,
       accessToken: token,
     };
-  } catch {
-    // Invalid or expired token: treat as unauthenticated for optionalAuth
+  } catch (error) {
+    next(error);
+    return;
   }
   next();
 }
@@ -85,6 +100,24 @@ export function requireRole(...roles: UserRole[]) {
     }
     if (!roles.includes(req.user.role)) {
       res.status(403).json({ error: `Forbidden: requires role ${roles.join(" or ")}.` });
+      return;
+    }
+    next();
+  };
+}
+
+export function requireAdmin() {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required." });
+      return;
+    }
+    if (
+      req.user.status !== "active" ||
+      req.user.role !== "admin" ||
+      !req.user.otpAuthenticated
+    ) {
+      res.status(403).json({ error: "Administrator access is not available for this account." });
       return;
     }
     next();

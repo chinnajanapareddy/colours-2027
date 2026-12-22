@@ -154,8 +154,8 @@ ${catalog}`;
   }
 
   return `${baseRules}
-ROLE: Day Plan Agent — build a realistic chronological food, game, and festival itinerary between arrive and depart times, respecting diet, budgetPerPerson, groupSize, foodPreferences, and activityPreferences.
-Each stop should be ~30 minutes with ~15 minutes between stops, using an exact "stallId" slug from RELEVANT STALLS (prefer confirmed food/game stalls when available), exact "dishName" from AVAILABLE MENU ITEMS, verified "costPerPerson", and optional "offerId". You may pair Sports/Culturals/Creo activities inside stop labels while marking unconfirmed timings honestly.
+ROLE: Day Plan Agent — build a chronological food and game itinerary between arrive and depart times, respecting diet, budgetPerPerson, groupSize, foodPreferences, and activityPreferences.
+Use confirmed, active stalls only. Each stop should be ~30 minutes, using an exact "stallId" slug from RELEVANT STALLS, an exact available "dishName" from AVAILABLE MENU ITEMS when it is a food stop, verified prices and optional currently valid "offerId". Do not add event activities or invent event times; published events can be added separately from their event cards. Do not assume travel durations.
 Return ONLY a JSON object matching RESPONSE JSON SCHEMA (not a top-level array).
 RESPONSE JSON SCHEMA:
 {

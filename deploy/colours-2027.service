@@ -1,0 +1,22 @@
+[Unit]
+Description=COLOURS 2027 API
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=colours
+Group=colours
+WorkingDirectory=/opt/colours-2027/server
+EnvironmentFile=/etc/colours-2027/server.env
+ExecStart=/usr/bin/node /opt/colours-2027/server/dist/index.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/colours-2027/uploads
+
+[Install]
+WantedBy=multi-user.target

@@ -1,1 +1,179 @@
 @import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --background: #FFF7ED;
+  --surface: #FFFFFF;
+  --surface-secondary: #FFF0E2;
+  --primary: #861F35;
+  --primary-dark: #64172F;
+  --accent-orange: #F28C28;
+  --accent-gold: #F5B942;
+  --text-primary: #39231E;
+  --text-secondary: #786A60;
+  --border: #EBDCCB;
+  --glass-background: rgba(255, 255, 255, 0.68);
+  --bg: var(--background);
+  --surface-2: var(--surface-secondary);
+  --primary-hover: var(--primary-dark);
+  --orange: var(--accent-orange);
+  --gold: var(--accent-gold);
+  --text: var(--text-primary);
+  --text-muted: var(--text-secondary);
+  --accent-soft: rgba(134, 31, 53, 0.08);
+  --success: #27845A;
+  --glass-bg: var(--glass-background);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --radius-card: 1.5rem;
+  --shadow-card: 0 8px 30px rgba(80, 35, 20, 0.08);
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --background: #171211;
+  --surface: #231A18;
+  --surface-secondary: #30221E;
+  --primary: #A82E49;
+  --primary-dark: #791D35;
+  --accent-orange: #EF8B36;
+  --accent-gold: #E7B95F;
+  --text-primary: #FFF5EA;
+  --text-secondary: #C6B5A6;
+  --border: #49352D;
+  --glass-background: rgba(39, 27, 24, 0.78);
+  --accent-soft: rgba(168, 46, 73, 0.22);
+  --success: #3BA576;
+  --glass-bg: var(--glass-background);
+  --glass-border: rgba(255, 245, 234, 0.14);
+  --shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.55);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: "Playfair Display", Georgia, serif;
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--gold);
+    color: #241914;
+  }
+}
+
+.manager-glass {
+  background: var(--glass-bg);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.manager-card {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.manager-app {
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+.manager-app input,
+.manager-app select,
+.manager-app textarea {
+  border-color: var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+:root[data-theme="night"] .manager-app input,
+:root[data-theme="night"] .manager-app select,
+:root[data-theme="night"] .manager-app textarea {
+  color-scheme: dark;
+}
+
+/* Map legacy stone/lime utility classes cleanly to Festival Warm + Liquid Glass tokens */
+.manager-app [class~="bg-white"],
+.manager-app [class~="bg-stone-900"] {
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+}
+.manager-app [class~="bg-stone-50"],
+.manager-app [class~="bg-stone-100"] {
+  background-color: var(--bg) !important;
+  color: var(--text) !important;
+}
+.manager-app [class~="bg-stone-950"] {
+  background-color: var(--primary-dark) !important;
+  color: #FFFFFF !important;
+}
+.manager-app [class*="text-stone-9"],
+.manager-app [class*="text-stone-8"],
+.manager-app [class*="text-stone-7"] {
+  color: var(--text) !important;
+}
+.manager-app [class*="text-stone-6"],
+.manager-app [class*="text-stone-5"],
+.manager-app [class*="text-stone-4"],
+.manager-app [class*="text-stone-3"] {
+  color: var(--text-muted) !important;
+}
+.manager-app [class~="bg-lime-300"] {
+  background-color: var(--primary) !important;
+  color: #FFFFFF !important;
+  border-color: var(--primary) !important;
+}
+.manager-app [class~="bg-lime-300"]:hover {
+  background-color: var(--primary-hover) !important;
+}
+.manager-app [class*="border-stone-"] {
+  border-color: var(--border) !important;
+}
+
+/* Organic Liquid-Wave View Transition */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+  clip-path: url(#colours-liquid-wave-clip);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

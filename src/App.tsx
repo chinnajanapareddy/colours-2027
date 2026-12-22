@@ -1,21 +1,26 @@
 import { Component, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { getFestivalDataVersion, subscribeFestivalData, syncFestivalFromBackend } from "@/data";
 import { Layout } from "@/components/layout/Layout";
+import { ThemeProvider } from "@/lib/theme";
 import { ErrorState, EmptyState, Button } from "@/components/ui/primitives";
 import { matchPath, useLocation } from "@/lib/router";
 import About from "@/pages/About";
 import AIPage from "@/pages/AIPage";
 import Categories from "@/pages/Categories";
 import Contact from "@/pages/Contact";
+import { EventDetailsPage, EventsPage, SearchPage } from "@/pages/Discovery";
 import { AdminDashboard, VendorDashboard } from "@/pages/Dashboards";
 import Explore from "@/pages/Explore";
 import FoodStalls from "@/pages/FoodStalls";
 import GameStalls from "@/pages/GameStalls";
 import { CreoPage, CulturalsPage, SportsPage } from "@/pages/EventsSection";
 import Home from "@/pages/Home";
-import MapPage from "@/pages/MapPage";
+import MapPage from "@/pages/ArenaMapPage";
 import Offers from "@/pages/Offers";
 import PlanPage from "@/pages/PlanPage";
+import ProfilePage from "@/pages/ProfilePage";
+import FavoritesPage from "@/pages/FavoritesPage";
+import MorePage from "@/pages/MorePage";
 import Register from "@/pages/Register";
 import StallProfile from "@/pages/StallProfile";
 import Welcome from "@/pages/Welcome";
@@ -30,11 +35,17 @@ function NotFound() {
 
 function Routes() {
   const { path } = useLocation();
+  const event = matchPath("/events/:id", path);
+  if (event) return <EventDetailsPage id={event.id} />;
   const stall = matchPath("/stalls/:id", path);
   if (stall) return <StallProfile key={stall.id} id={stall.id} />;
   switch (path) {
     case "/":
       return <Home />;
+    case "/events":
+      return <EventsPage />;
+    case "/search":
+      return <SearchPage />;
     case "/welcome":
       return <Welcome />;
     case "/stalls":
@@ -57,6 +68,12 @@ function Routes() {
       return <Categories />;
     case "/plan":
       return <PlanPage />;
+    case "/profile":
+      return <ProfilePage />;
+    case "/favorites":
+      return <FavoritesPage />;
+    case "/more":
+      return <MorePage />;
     case "/ai":
       return <AIPage />;
     case "/register":
@@ -96,16 +113,29 @@ export default function App() {
 
   useEffect(() => {
     void syncFestivalFromBackend();
-    const onFocus = () => void syncFestivalFromBackend(true);
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    let lastSyncAt = Date.now();
+    const syncWhenVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastSyncAt < 30_000) return;
+      lastSyncAt = Date.now();
+      void syncFestivalFromBackend(true);
+    };
+    const intervalId = window.setInterval(syncWhenVisible, 60_000);
+    window.addEventListener("focus", syncWhenVisible);
+    document.addEventListener("visibilitychange", syncWhenVisible);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", syncWhenVisible);
+      document.removeEventListener("visibilitychange", syncWhenVisible);
+    };
   }, []);
 
   return (
-    <Layout hideFooter={path === "/ai"}>
-      <Boundary key={path}>
-        <Routes />
-      </Boundary>
-    </Layout>
+    <ThemeProvider>
+      <Layout hideFooter={path === "/ai" || path === "/map"} edgeToEdge={path === "/map"}>
+        <Boundary key={path}>
+          <Routes />
+        </Boundary>
+      </Layout>
+    </ThemeProvider>
   );
 }

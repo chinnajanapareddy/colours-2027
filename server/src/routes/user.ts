@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { supabaseConfigured } from "../config/env.js";
-import { getSupabaseForUser } from "../db/supabase.js";
+import { query } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 
@@ -11,93 +10,77 @@ userRouter.use("/api/user", requireAuth);
 
 userRouter.get("/api/user/preferences", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { data, error } = await sb.from("user_preferences").select("*").eq("user_id", req.user!.id).maybeSingle();
-    if (error) throw new HttpError(500, error.message);
-    res.json({ preferences: data ?? { diet: "any", default_budget: null, favourite_categories: [] } });
-  } catch (err) {
-    next(err);
+    const { rows } = await query(
+      "SELECT * FROM user_preferences WHERE user_id = $1",
+      [req.user!.id],
+    );
+    res.json({ preferences: rows[0] ?? { diet: "any", default_budget: null, favourite_categories: [] } });
+  } catch (error) {
+    next(error);
   }
 });
 
 userRouter.put("/api/user/preferences", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const body = z
-      .object({
-        diet: z.enum(["any", "veg", "nonveg"]).default("any"),
-        defaultBudget: z.number().nonnegative().nullable().optional(),
-        favouriteCategories: z.array(z.string()).default([]),
-      })
-      .parse(req.body);
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { data, error } = await sb
-      .from("user_preferences")
-      .upsert({
-        user_id: req.user!.id,
-        diet: body.diet,
-        default_budget: body.defaultBudget ?? null,
-        favourite_categories: body.favouriteCategories,
-      })
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
-    res.json({ preferences: data });
-  } catch (err) {
-    next(err);
+    const body = z.object({
+      diet: z.enum(["any", "veg", "nonveg"]).default("any"),
+      defaultBudget: z.number().nonnegative().nullable().optional(),
+      favouriteCategories: z.array(z.string()).default([]),
+    }).parse(req.body);
+    const { rows } = await query(
+      `INSERT INTO user_preferences (user_id, diet, default_budget, favourite_categories)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id) DO UPDATE SET diet = EXCLUDED.diet,
+         default_budget = EXCLUDED.default_budget, favourite_categories = EXCLUDED.favourite_categories
+       RETURNING *`,
+      [req.user!.id, body.diet, body.defaultBudget ?? null, body.favouriteCategories],
+    );
+    res.json({ preferences: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 userRouter.get("/api/user/favourites", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { data, error } = await sb.from("user_favourites").select("*").order("created_at", { ascending: false });
-    if (error) throw new HttpError(500, error.message);
-    res.json({ favourites: data ?? [] });
-  } catch (err) {
-    next(err);
+    const { rows } = await query(
+      "SELECT * FROM user_favourites WHERE user_id = $1 ORDER BY created_at DESC",
+      [req.user!.id],
+    );
+    res.json({ favourites: rows });
+  } catch (error) {
+    next(error);
   }
 });
 
 userRouter.post("/api/user/favourites", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const body = z
-      .object({
-        stallId: z.string().optional(),
-        menuItemId: z.string().optional(),
-      })
-      .refine((v) => Boolean(v.stallId || v.menuItemId), "Provide stallId or menuItemId")
-      .parse(req.body);
-
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { data, error } = await sb
-      .from("user_favourites")
-      .insert({
-        user_id: req.user!.id,
-        stall_id: body.stallId ?? null,
-        menu_item_id: body.menuItemId ?? null,
-      })
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
-    res.status(201).json({ favourite: data });
-  } catch (err) {
-    next(err);
+    const body = z.object({
+      stallId: z.string().optional(),
+      menuItemId: z.string().optional(),
+    }).refine((value) => Boolean(value.stallId || value.menuItemId), "Provide stallId or menuItemId").parse(req.body);
+    const { rows } = await query(
+      `INSERT INTO user_favourites (user_id, stall_id, menu_item_id)
+       VALUES ($1, $2, $3) RETURNING *`,
+      [req.user!.id, body.stallId ?? null, body.menuItemId ?? null],
+    );
+    res.status(201).json({ favourite: rows[0] });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      next(new HttpError(409, "That item is already in your favourites."));
+      return;
+    }
+    next(error);
   }
 });
 
 userRouter.delete("/api/user/favourites/:id", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { error } = await sb.from("user_favourites").delete().eq("id", req.params.id);
-    if (error) throw new HttpError(400, error.message);
+    const id = z.string().uuid().parse(req.params.id);
+    await query("DELETE FROM user_favourites WHERE id = $1 AND user_id = $2", [id, req.user!.id]);
     res.json({ ok: true });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 });
 
@@ -108,85 +91,82 @@ const ItinerarySchema = z.object({
   depart: z.string().min(4),
   budgetPerPerson: z.number().nonnegative().nullable().optional(),
   groupSize: z.number().int().min(1).max(50).default(1),
-  items: z.array(z.record(z.unknown())).default([]),
+  items: z.array(z.record(z.string(), z.unknown())).default([]),
   source: z.enum(["agent", "draft", "manual"]).default("agent"),
 });
 
 userRouter.get("/api/user/itineraries", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { data, error } = await sb.from("saved_itineraries").select("*").order("updated_at", { ascending: false });
-    if (error) throw new HttpError(500, error.message);
-    res.json({ itineraries: data ?? [] });
-  } catch (err) {
-    next(err);
+    const { rows } = await query(
+      "SELECT * FROM saved_itineraries WHERE user_id = $1 ORDER BY updated_at DESC",
+      [req.user!.id],
+    );
+    res.json({ itineraries: rows });
+  } catch (error) {
+    next(error);
   }
 });
 
 userRouter.post("/api/user/itineraries", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
     const body = ItinerarySchema.parse(req.body);
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { data, error } = await sb
-      .from("saved_itineraries")
-      .insert({
-        user_id: req.user!.id,
-        title: body.title,
-        date: body.date,
-        arrive: body.arrive,
-        depart: body.depart,
-        budget_per_person: body.budgetPerPerson ?? null,
-        group_size: body.groupSize,
-        items: body.items,
-        source: body.source,
-      })
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
-    res.status(201).json({ itinerary: data });
-  } catch (err) {
-    next(err);
+    const { rows } = await query(
+      `INSERT INTO saved_itineraries
+        (user_id, title, date, arrive, depart, budget_per_person, group_size, items, source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [
+        req.user!.id,
+        body.title,
+        body.date,
+        body.arrive,
+        body.depart,
+        body.budgetPerPerson ?? null,
+        body.groupSize,
+        JSON.stringify(body.items),
+        body.source,
+      ],
+    );
+    res.status(201).json({ itinerary: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 userRouter.patch("/api/user/itineraries/:id", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
+    const id = z.string().uuid().parse(req.params.id);
     const body = ItinerarySchema.partial().parse(req.body);
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const patch: Record<string, unknown> = {};
-    if (body.title !== undefined) patch.title = body.title;
-    if (body.date !== undefined) patch.date = body.date;
-    if (body.arrive !== undefined) patch.arrive = body.arrive;
-    if (body.depart !== undefined) patch.depart = body.depart;
-    if (body.budgetPerPerson !== undefined) patch.budget_per_person = body.budgetPerPerson;
-    if (body.groupSize !== undefined) patch.group_size = body.groupSize;
-    if (body.items !== undefined) patch.items = body.items;
-    if (body.source !== undefined) patch.source = body.source;
+    const values: Record<string, unknown> = {};
+    if (body.title !== undefined) values.title = body.title;
+    if (body.date !== undefined) values.date = body.date;
+    if (body.arrive !== undefined) values.arrive = body.arrive;
+    if (body.depart !== undefined) values.depart = body.depart;
+    if (body.budgetPerPerson !== undefined) values.budget_per_person = body.budgetPerPerson;
+    if (body.groupSize !== undefined) values.group_size = body.groupSize;
+    if (body.items !== undefined) values.items = JSON.stringify(body.items);
+    if (body.source !== undefined) values.source = body.source;
+    if (Object.keys(values).length === 0) throw new HttpError(400, "Provide at least one itinerary field to update.");
 
-    const { data, error } = await sb
-      .from("saved_itineraries")
-      .update(patch)
-      .eq("id", req.params.id)
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
-    res.json({ itinerary: data });
-  } catch (err) {
-    next(err);
+    const entries = Object.entries(values);
+    const assignments = entries.map(([column], index) => `"${column}" = $${index + 1}`).join(", ");
+    const { rows } = await query(
+      `UPDATE saved_itineraries SET ${assignments}
+       WHERE id = $${entries.length + 1} AND user_id = $${entries.length + 2} RETURNING *`,
+      [...entries.map(([, value]) => value), id, req.user!.id],
+    );
+    if (!rows[0]) throw new HttpError(404, "Itinerary not found.");
+    res.json({ itinerary: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 userRouter.delete("/api/user/itineraries/:id", async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { error } = await sb.from("saved_itineraries").delete().eq("id", req.params.id);
-    if (error) throw new HttpError(400, error.message);
+    const id = z.string().uuid().parse(req.params.id);
+    await query("DELETE FROM saved_itineraries WHERE id = $1 AND user_id = $2", [id, req.user!.id]);
     res.json({ ok: true });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 });

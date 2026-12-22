@@ -13,7 +13,17 @@ export class HttpError extends Error {
   }
 }
 
-export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
+  if (!(err instanceof ZodError) && !(err instanceof HttpError)) {
+    console.error(JSON.stringify({
+      level: "error",
+      event: "unhandled_request_error",
+      method: req.method,
+      path: req.path,
+      userId: req.user?.id,
+      message: err instanceof Error ? err.message : "Unknown error",
+    }));
+  }
   if (err instanceof ZodError) {
     res.status(400).json({
       error: "Validation failed",
@@ -30,6 +40,5 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
-  const message = err instanceof Error ? err.message : "Internal server error";
-  res.status(500).json({ error: message });
+  res.status(500).json({ error: "Internal server error" });
 }

@@ -1,169 +1,161 @@
-# COLOURS 2027 — Aditya University Food Festival Platform
+# COLOURS 2027
 
-**COLOURS 2027** (January 7–9, 2027 · Aditya University, Surampalem) is a multi-application food festival platform built with React, Vite, Tailwind CSS, Express, and Supabase. It includes:
+COLOURS 2027 is a food-festival platform with a public React/PWA website, a stall-manager portal, an Express API, PostgreSQL storage, local image uploads, and optional external AI providers.
 
-1. **Public Festival Website & Installable PWA** (`src/`, `public/`, port `5173`) — Street-food festival discovery experience with live stall menus, special offers, interactive ground/geo map, personal festival day planner, 4 multi-agent AI assistants, and an Admin console.
-2. **Stall Manager Portal** (`manager-portal/`, port `5174`) — Dedicated frontend exclusively for authenticated stall managers (`manager` role) to manage up to 10 assigned stalls (menu items, item images, pricing, availability, and offers).
-3. **Shared Backend & Multi-Agent AI Server** (`server/`, port `4000`) — Express + TypeScript backend serving unified Supabase festival data, role-based APIs, cache invalidation, map/schedule data, and 4 grounded AI agents.
+The VPS deployment runs PostgreSQL and the API on the server. Nginx serves both frontend builds and proxies API and upload requests. Supabase is only needed temporarily when importing existing data and public Storage images; it is not part of the running application.
 
----
+## Live university events
 
-## Architecture & Directory Layout
+The API retrieves published COLOURS events from Aditya University's Central Events endpoint and normalizes them for the Sports, Culturals, and Creo pages. Results are cached for 60 seconds; if the upstream service is unavailable, the API logs the failure and serves the bundled official event list. Event banner paths from the JSON are prefixed with `CENTRAL_EVENTS_ASSET_ORIGIN` (default `https://colours.adityauniversity.in`) and displayed on event cards.
 
-```text
-colours-2027-frontend-upgrade/
-├── index.html                   # HTML shell, Google Fonts, PWA manifest & meta tags
-├── vite.config.ts               # Vite + React + Tailwind v4 + vite-plugin-singlefile
-├── .env.example                 # Public frontend env vars
-├── public/
-│   ├── manifest.webmanifest     # PWA Web App Manifest (COLOURS 2027, standalone)
-│   ├── sw.js                    # Service Worker (app shell, static cache, offline fallback)
-│   ├── offline.html             # Offline fallback screen
-│   ├── icons/                   # 192x192, 512x512, maskable-512, apple-touch-icon (180x180)
-│   └── media/                   # Welcome hero videos
-├── src/
-│   ├── App.tsx                  # Client router & live backend festival sync
-│   ├── main.tsx                 # React entry point & Service Worker registration
-│   ├── pages/                   # Home, Welcome, Explore, MapPage, StallProfile, Offers, Categories, PlanPage, AIPage, About, Contact, Register, Dashboards
-│   ├── components/
-│   │   ├── layout/Layout.tsx    # Responsive Header, Mobile Drawer, Footer, Floating BottomNav & PWAOverlays
-│   │   ├── pwa/PWAUI.tsx        # INSTALL COLOURS APP button, offline banner, auto-install banner & iOS guide
-│   │   ├── map/                 # GroundMap (SVG festival layout) & GeoMap (Mapbox / Google Maps)
-│   │   └── plan/                # DayPlanner, PlanView & Timeline
-│   ├── lib/                     # pwa.ts, router.tsx, plan.ts, routing.ts
-│   ├── data/                    # Unified festival state & Supabase backend sync
-│   └── services/                # Multi-agent API client
-├── manager-portal/              # Standalone React + Vite app for assigned Stall Managers (port 5174)
-│   ├── .env.example
-│   ├── package.json
-│   └── src/
-└── server/                      # Shared Node/Express + TypeScript backend & AI orchestrator (port 4000)
-    ├── .env.example
-    ├── package.json
-    ├── src/
-    │   ├── app.ts               # Express app wiring & CORS/Helmet middleware
-    │   ├── index.ts             # Server entry point
-    │   ├── ai/                  # AI provider registry & multi-agent orchestrator
-    │   ├── cache/               # Data caching & invalidation on stall/menu updates
-    │   ├── config/              # Environment parsing
-    │   ├── db/                  # Supabase clients & queries
-    │   ├── middleware/          # Auth, RBAC & error handling
-    │   └── routes/              # health, agents, auth, festival, managers, admin, user
-    ├── supabase/
-    │   ├── schema.sql           # Core PostgreSQL schema, triggers & RLS policies
-    │   ├── migrations/          # Safe role & assignment migrations
-    │   └── seed.ts              # Initial Supabase seed script
-    └── tests/                   # Vitest + Supertest suite
-```
+## Repository layout
 
----
+- `src/` — public website and PWA.
+- `manager-portal/` — manager dashboard, served at `/manager/`.
+- `server/` — Express API, PostgreSQL schema, data import and admin provisioning scripts.
+- `deploy/` — example systemd and Nginx configuration for the VPS.
 
-## Key Features
+## Local development
 
-### Public Web App & PWA
-- **Installable Progressive Web App**: Includes `manifest.webmanifest`, `sw.js`, custom icons (`192`, `512`, `maskable`), standalone display mode, offline screen (`"You're offline! Some COLOURS features need an internet connection."`), `beforeinstallprompt` install banner, visual iOS Safari *Add to Home Screen* guide, and `"INSTALL COLOURS APP"` CTAs across header, mobile bar/drawer, hero, and footer.
-- **Public Routes**:
-  - `/` — Festival Home (hero showcase, cuisine categories, offers, featured stalls, AI preview)
-  - `/#/welcome` — Full-screen cinematic welcome film & university branding
-  - `/#/stalls` — Searchable food & stall explorer with Veg/Non-veg and category filters
-  - `/#/stalls/:id` — Stall details, live digital menus, availability, offers & directions
-  - `/#/map` — Interactive festival ground map (plus Geo Map toggle when configured) with walking routes and facilities
-  - `/#/offers` & `/#/categories` — Festival combos, specials & food category discovery
-  - `/#/plan` — Personal itinerary timeline, saved stalls, dishes & budget tracker
-  - `/#/ai` — Conversational interface for Chat, Food Recommendation, Map, and Day Plan agents
-  - `/#/about`, `/#/contact`, `/#/register`, `/#/admin`
+Requirements: Node.js 20+, npm, and PostgreSQL 14+.
 
-### Role Architecture
-- **`user`**: Public festival visitors browsing stalls, maps, plans, and AI assistants.
-- **`manager`**: Assigned stall managers logging into the separate `manager-portal/` app to update only their assigned stalls (up to 10 per manager).
-- **`admin`**: Full festival platform management via the Admin Dashboard (`/#/admin`), including manager accounts, status, and stall assignments.
+1. Create a local database, for example `createdb colours2027`.
+2. Copy `server/.env.example` to `server/.env`; set `DATABASE_URL` and a unique `JWT_SECRET` of at least 32 characters. Keep PostgreSQL bound to localhost.
+3. Install dependencies:
 
-### Shared Backend & AI Grounding
-- Single Supabase PostgreSQL database (`server/supabase/schema.sql` + `server/supabase/migrations/`).
-- Live synchronization between manager updates (menus, prices, item images, availability, offers) and public website discovery, interactive map, and AI agents via cache invalidation.
-- Dedicated route groups in `server/src/routes/`: `health`, `agents`, `auth`, `festival`, `managers`, `admin`, and `user`.
+   ```sh
+   npm install
+   npm --prefix server install
+   npm --prefix manager-portal install
+   ```
 
----
+4. Apply the schema and seed festival data:
 
-## Getting Started
+   ```sh
+   psql "postgresql://colours:change-me@127.0.0.1:5432/colours2027" -f server/database/schema.sql
+   npm --prefix server run seed
+   ```
 
-### Prerequisites
-- **Node.js** `20+` (or `22+`) and **npm**
-- A **Supabase** project with the schema from `server/supabase/schema.sql` (and migrations) applied
+5. Start services in separate terminals:
 
-### 1. Configure Environment Files
+   ```sh
+   npm --prefix server run dev
+   npm run dev
+   npm --prefix manager-portal run dev
+   ```
 
-Never commit `.env` files or place secret/service-role keys inside frontend (`VITE_*`) variables.
+The API listens on `127.0.0.1:4000`; the public app runs on Vite's default port `5173`, and the manager portal on `5174`. Development frontend env examples point to the local API. In production, leave the Vite API URL variables empty so both apps use the same-origin Nginx proxy.
 
-- **Public Frontend** (`.env` at repo root, from `.env.example`):
-  ```env
-  VITE_COLOURS_AI_URL=http://localhost:4000
-  VITE_MAPBOX_TOKEN=
-  VITE_GOOGLE_MAPS_API_KEY=
-  ```
-- **Manager Portal** (`manager-portal/.env`, from `manager-portal/.env.example`):
-  ```env
-  VITE_API_URL=http://localhost:4000
-  VITE_SUPABASE_URL=
-  VITE_SUPABASE_ANON_KEY=
-  ```
-- **Backend Server** (`server/.env`, from `server/.env.example`):
-  Configure `PORT=4000`, `CORS_ORIGIN=http://localhost:5173,http://localhost:5174`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, plus whichever AI provider API keys you intend to enable.
+## Importing existing Supabase data
 
-### 2. Install Dependencies
+Take a backup of the source project and destination database first. On the machine running the migration:
 
-```bash
-# Public frontend
-npm install
+1. Set `DATABASE_URL`, `SOURCE_SUPABASE_DATABASE_URL` (Supabase PostgreSQL connection string), and `SOURCE_SUPABASE_URL` (project URL) in `server/.env`.
+2. Install server dependencies and run:
 
-# Backend server
-npm --prefix server install
+   ```sh
+   npm --prefix server run migrate:supabase
+   ```
 
-# Manager Portal
-npm --prefix manager-portal install
-```
+   This creates the native schema and imports supported accounts and public-table data. Active sessions are not portable; users will sign in again.
+3. Set `PUBLIC_API_URL` to the final HTTPS website origin, ensure `MEDIA_DIR` points to persistent storage, then migrate public Supabase Storage images:
 
-### 3. Run in Development
+   ```sh
+   npm --prefix server run migrate:media
+   ```
 
-Start each service in its own terminal:
+   Image URLs in PostgreSQL are rewritten to the VPS uploads endpoint. The script accepts public Supabase Storage objects for JPEG, PNG, and WebP files; it stops and reports an error for inaccessible or unsupported images rather than silently dropping them.
+4. Remove the source connection strings from the runtime environment after the import. Keep the Supabase project available until data and media have been verified and backed up.
 
-```bash
-# 1. Backend API & AI server (http://localhost:4000)
-npm --prefix server run dev
+If you do not need to import data, apply `server/database/schema.sql` and run the seed command directly. The current schema and seed files do not automatically copy every legacy image from the repository's static media directories.
 
-# 2. Public Website & PWA (http://localhost:5173)
-npm run dev
+## Administrator setup
 
-# 3. Manager Portal (http://localhost:5174)
-npm --prefix manager-portal run dev
-```
+After applying the schema, create or promote the initial administrator:
 
----
+1. Temporarily set `ADMIN_INITIAL_EMAIL`, `ADMIN_INITIAL_PASSWORD` (at least 12 characters), and optionally `ADMIN_INITIAL_NAME` in `server/.env`.
+2. Run `npm --prefix server run create-admin`.
+3. Remove the initial password from the environment file.
+4. Sign in at `/admin` using email and password, then complete the authenticator-app TOTP setup. The TOTP secret is encrypted at rest using a key derived from `JWT_SECRET`; back up that secret securely because changing `JWT_SECRET` invalidates sessions and prevents decryption of existing TOTP secrets.
 
-## Scripts Reference
+## VPS deployment (Ubuntu + systemd + Nginx)
 
-### Public Website (Root)
-- `npm run dev` — Start Vite dev server
-- `npm run build` — Build production bundle into `dist/` (copies `public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, and `public/icons/`)
-- `npm run preview` — Preview production build locally
-- `npx tsc --noEmit` — Run TypeScript type checking
+Use a supported Ubuntu LTS release with Node.js 20+, PostgreSQL, Nginx, and Certbot. Configure a DNS A/AAAA record for the domain. Do not expose PostgreSQL or the Node API directly to the internet.
 
-### Manager Portal (`manager-portal/`)
-- `npm --prefix manager-portal run dev` — Start Manager Portal on port `5174`
-- `npm --prefix manager-portal run build` — Type-check & build production bundle
-- `npm --prefix manager-portal run preview` — Preview built Manager Portal on port `5174`
+1. Create a dedicated `colours` Linux/PostgreSQL user and database, plus a persistent upload directory. Keep PostgreSQL listening on localhost and use a strong database password.
+2. Clone the repository to `/opt/colours-2027` and install dependencies:
 
-### Backend Server (`server/`)
-- `npm --prefix server run dev` — Watch mode via `tsx`
-- `npm --prefix server run build` — Compile TypeScript to `server/dist/`
-- `npm --prefix server run start` — Run compiled production server
-- `npm --prefix server run seed` — Seed initial festival data (`server/supabase/seed.ts`)
-- `npm --prefix server run test` — Run backend Vitest test suite
+   ```sh
+   cd /opt/colours-2027
+   npm ci
+   npm --prefix server ci
+   npm --prefix manager-portal ci
+   ```
 
----
+3. Create `/etc/colours-2027/server.env`, readable only by root and the service group, with production settings:
 
-## PWA Installation Notes
+   ```sh
+   sudo install -d -o root -g colours -m 0750 /etc/colours-2027
+   sudo install -o root -g colours -m 0640 /dev/null /etc/colours-2027/server.env
+   ```
 
-- Service workers and `beforeinstallprompt` require **HTTPS** (or `http://localhost` during local testing).
-- When deployed over HTTPS (e.g. Netlify), Android/Desktop Chrome visitors can install directly via **"INSTALL COLOURS APP"** or the install banner, and iPhone/iPad Safari visitors receive the guided **Share → Add to Home Screen → Add** instructions.
-- Private API endpoints (`/api/*`, `/agents/*`), cross-origin Supabase requests, and video assets (`.mp4`) are excluded from Service Worker caching so live prices, menus, and private data remain accurate.
+   Edit that file and set at least:
+
+   ```env
+   NODE_ENV=production
+   PORT=4000
+   DATABASE_URL=postgresql://colours:REPLACE_WITH_PASSWORD@127.0.0.1:5432/colours2027
+   JWT_SECRET=REPLACE_WITH_A_RANDOM_SECRET_OF_AT_LEAST_32_CHARACTERS
+   CORS_ORIGIN=https://example.com
+   MEDIA_DIR=/var/lib/colours-2027/uploads
+   PUBLIC_API_URL=https://example.com
+   ```
+
+   Set server-side AI provider API keys here only if the AI assistants should be enabled. Those providers remain external; AI requests and any data sent to them leave your VPS. No frontend secret keys are needed.
+4. Link this protected file as `server/.env` so one-off setup scripts can read the same settings, apply the schema as the PostgreSQL owner, then seed data:
+
+   ```sh
+   sudo ln -s /etc/colours-2027/server.env /opt/colours-2027/server/.env
+   sudo -u colours psql -d colours2027 -f /opt/colours-2027/server/database/schema.sql
+   sudo -u colours npm --prefix /opt/colours-2027/server run seed
+   ```
+
+   Omit the seed step when importing existing festival records.
+5. Build with same-origin API requests and copy `dist/` to `/var/www/colours-2027/site/`, and `manager-portal/dist/` to `/var/www/colours-2027/manager/`:
+
+   ```sh
+   VITE_COLOURS_AI_URL= npm run build
+   VITE_API_URL= npm --prefix manager-portal run build
+   npm --prefix server run build
+   ```
+
+6. Create `/var/lib/colours-2027/uploads` owned by `colours` and the two web directories readable by Nginx. Obtain the TLS certificate with Certbot, then copy `deploy/colours-2027.service` to `/etc/systemd/system/` and `deploy/nginx.conf` into Nginx's site configuration. Replace the example domain and paths as needed.
+7. Enable the service and reload Nginx:
+
+   ```sh
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now colours-2027
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+8. Verify `https://example.com/health`, `/`, and `/manager/`. Review API logs with `journalctl -u colours-2027 -f`.
+
+The service binds to `127.0.0.1:4000`; Nginx proxies `/api`, `/agents`, `/health`, and `/uploads`. The provided Nginx sample includes the SPA fallback and immutable caching for build assets. Restrict write access to the upload directory and arrange regular PostgreSQL and uploads backups.
+
+## COLOURS AI data and map behavior
+
+- Event discovery uses the existing central-events feed, restricted to published Sports, Culturals, and Creo records; published registration deadlines are displayed in event cards and itinerary entries. Stall, menu, offer, and facility results come from the PostgreSQL-backed festival context.
+- Event and food lookups return Zod-validated cards built from verified records. The language model does not receive SQL access; free-form responses still require a configured server-side provider key.
+- Map actions use internal `#/map?location=<id>` links. The map only selects IDs present in its verified festival-ground map. An event venue or vendor without an approved map association is shown without a map action; the current stall-to-Arena mapping is intentionally empty.
+- Published event cards can be added to the on-device itinerary when their times are confirmed. The planner checks the selected date, time window, and overlaps; it does not estimate travel time. The existing authenticated itinerary API remains available, while the public planner currently saves its draft in browser storage.
+
+## Environment and scripts
+
+- Root `.env.example` and `manager-portal/.env.example` contain public frontend settings only.
+- `server/.env.example` documents PostgreSQL, authentication, media, migration, and optional AI settings. Never commit actual `.env` files.
+- `npm --prefix server run seed` — insert festival baseline data.
+- `npm --prefix server run create-admin` — create/promote an administrator from temporary environment values.
+- `npm --prefix server run migrate:supabase` — import existing Supabase records and account hashes.
+- `npm --prefix server run migrate:media` — copy public Storage images to persistent local disk.
+- `npm --prefix server test` — run backend tests.

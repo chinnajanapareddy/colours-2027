@@ -29,27 +29,27 @@ export type Tone =
   | "violet";
 
 const TONES: Record<Tone, string> = {
-  tomato: "bg-gradient-to-r from-[#E94336] to-[#F0449B] text-white hover:brightness-110",
-  mustard: "bg-[#FFC928] text-[#17151B] hover:bg-[#ffd44d]",
-  orange: "bg-[#FF8A25] text-white hover:bg-[#f07d18]",
-  crimson: "bg-[#65152D] text-white hover:bg-[#7b1a37]",
-  burgundy: "bg-[#65152D] text-white hover:bg-[#521024]",
-  cream: "bg-[#FFF8E9] text-[#17151B] hover:bg-white",
-  white: "glass-chip text-[#17151B] hover:bg-white",
-  ghost: "bg-white/14 text-white border border-white/30 hover:bg-white/22 backdrop-blur-md",
-  // Legacy aliases mapped cleanly to new Liquid Glass + Gen Z Festival palette
-  green: "bg-gradient-to-r from-[#E94336] to-[#F0449B] text-white hover:brightness-110",
-  forest: "bg-[#65152D] text-white hover:bg-[#7b1a37]",
-  gold: "bg-[#FFC928] text-[#17151B] hover:bg-[#ffd44d]",
-  navy: "bg-[#17151B] text-white hover:bg-[#26222C]",
-  ivory: "bg-[#FFF8E9] text-[#17151B] hover:bg-white",
-  dark: "bg-[#17151B] text-white hover:bg-[#26222C]",
-  lime: "bg-[#FFC928] text-[#17151B] hover:bg-[#ffd44d]",
-  pink: "bg-[#F0449B] text-white hover:brightness-110",
-  ink: "bg-[#17151B] text-white hover:bg-[#26222C]",
-  cobalt: "bg-[#4263EB] text-white hover:brightness-110",
-  tangerine: "bg-[#FF8A25] text-white hover:bg-[#f07d18]",
-  violet: "bg-[#65152D] text-white hover:bg-[#521024]",
+  tomato: "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]",
+  mustard: "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--primary)]",
+  orange: "bg-[var(--orange)] text-white hover:brightness-105",
+  crimson: "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]",
+  burgundy: "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]",
+  cream: "bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)] hover:brightness-95",
+  white: "glass-chip text-[var(--text)] hover:brightness-98",
+  ghost: "bg-white/15 text-white border border-white/30 hover:bg-white/25 backdrop-blur-md",
+  // Unified Festival Warm + Liquid Glass aliases (zero purple/blue)
+  green: "bg-[var(--success)] text-white hover:brightness-105",
+  forest: "bg-[var(--success)] text-white hover:brightness-105",
+  gold: "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--primary)]",
+  navy: "bg-[#191615] text-white hover:bg-[#352E2C]",
+  ivory: "bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)]",
+  dark: "bg-[#191615] text-white hover:bg-[#352E2C]",
+  lime: "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--primary)]",
+  pink: "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]",
+  ink: "bg-[#191615] text-white hover:bg-[#352E2C]",
+  cobalt: "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]",
+  tangerine: "bg-[var(--orange)] text-white hover:brightness-105",
+  violet: "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]",
 };
 
 interface BtnProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> {
@@ -76,10 +76,11 @@ export function Button({
   ...rest
 }: BtnProps) {
   const cls = cn(
-    "tap btn-sweep group inline-flex select-none items-center justify-center gap-2 rounded-full font-bold leading-none whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5",
+    "tap btn-sweep group inline-flex select-none items-center justify-center gap-2 rounded-full font-semibold leading-none whitespace-nowrap transition-all duration-200",
     "disabled:cursor-not-allowed disabled:opacity-50",
-    shadow !== "none" && "shadow-[0_10px_24px_-8px_rgba(101,21,45,0.42)] hover:shadow-[0_16px_30px_-8px_rgba(240,68,155,0.45)]",
-    size === "sm" && "min-h-10 px-4 text-xs uppercase tracking-wide",
+    shadow === "soft" && "shadow-[0_2px_8px_rgba(104,27,44,0.12)]",
+    shadow === "ink" && "shadow-[0_2px_8px_rgba(25,22,21,0.16)]",
+    size === "sm" && "min-h-11 px-4 text-xs tracking-wide",
     size === "md" && "min-h-11 px-5 text-sm",
     size === "lg" && "min-h-12 px-7 text-[0.95rem]",
     TONES[tone],
@@ -157,7 +158,7 @@ export function Chip({
   active,
   children,
   onClick,
-  tone = "tomato",
+  tone = "burgundy",
   className,
   count,
 }: {
@@ -174,10 +175,10 @@ export function Chip({
       aria-pressed={!!active}
       onClick={onClick}
       className={cn(
-        "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all duration-150 active:scale-95",
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all duration-150 active:scale-95",
         active
           ? cn(TONES[tone], "shadow-sm")
-          : "border border-[#241A16]/12 bg-white text-[#241A16]/80 hover:border-[#F28C28] hover:text-[#9E2424]",
+          : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--primary)]",
         className,
       )}
     >
@@ -224,7 +225,7 @@ export function SectionHeading({
     <div className={cn("mb-7 flex items-end justify-between gap-4 sm:mb-9", className)}>
       <div>
         {eyebrow && (
-          <p className={cn("eyebrow mb-1.5", tone === "cream" ? "text-[#F5B82E]" : "text-[#D94332]")}>
+          <p           className={cn("eyebrow mb-1.5", tone === "cream" ? "text-white/75" : "text-[var(--primary)]")}>
             {eyebrow}
           </p>
         )}
@@ -242,7 +243,7 @@ export function SectionHeading({
   );
 }
 
-/* ───────── Page header (Deep Crimson/Burgundy Street-Food Canvas + Brush Transition) ───────── */
+/* ───────── Editorial page header ───────── */
 export function PageHeader({
   eyebrow,
   title,
@@ -256,15 +257,13 @@ export function PageHeader({
   sticker?: ReactNode;
 }) {
   return (
-    <header className="relative overflow-hidden bg-gradient-to-br from-[#641919] via-[#9E2424] to-[#641919] text-white">
-      <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-[#F28C28]/15 blur-2xl" />
-      <div className="wrap relative pb-12 pt-8 sm:pb-16 sm:pt-14">
-        <p className="eyebrow mb-2 text-[#F5B82E]">{eyebrow}</p>
-        <h1 className="display-bold max-w-4xl text-4xl text-white sm:text-6xl">{title}</h1>
-        {children && <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#FFF6DE]/85 sm:mt-4 sm:text-base">{children}</p>}
-        {sticker && <div className="mt-5">{sticker}</div>}
+    <header className="border-b border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]">
+      <div className="wrap pb-7 pt-7 sm:pb-10 sm:pt-10">
+        <p className="eyebrow mb-2">{eyebrow}</p>
+        <h1 className="display-bold max-w-4xl text-3xl leading-tight text-[var(--text)] sm:text-5xl">{title}</h1>
+        {children && <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--text-muted)] sm:mt-4 sm:text-base">{children}</p>}
+        {sticker && <div className="mt-4">{sticker}</div>}
       </div>
-      <BrushDivider fill="#FFF6DE" className="-mt-5" />
     </header>
   );
 }
@@ -303,12 +302,12 @@ export function EmptyState({
   icon?: IconName;
 }) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center rounded-3xl border border-[#241A16]/10 bg-white px-6 py-12 text-center text-[#241A16] shadow-[0_14px_34px_-14px_rgba(100,25,25,0.14)]">
-      <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-[#FFF6DE] text-[#D94332]">
+    <div className="card-fest mx-auto flex max-w-md flex-col items-center px-6 py-12 text-center">
+      <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--primary)]">
         <Icon name={icon} size={26} />
       </span>
-      <h3 className="font-display text-2xl uppercase">{title}</h3>
-      {body && <p className="mt-2 text-sm text-[#78665A]">{body}</p>}
+      <h3 className="font-serif text-2xl font-bold text-[var(--text)]">{title}</h3>
+      {body && <p className="mt-2 text-sm text-[var(--text-muted)]">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -316,14 +315,14 @@ export function EmptyState({
 
 export function ErrorState({ title = "Something went wrong", body, onRetry }: { title?: string; body?: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="mx-auto flex max-w-md flex-col items-center rounded-3xl border border-[#D94332]/25 bg-white px-6 py-10 text-center text-[#241A16]">
-      <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-[#D94332]/15 text-[#D94332]">
+    <div role="alert" className="card-fest mx-auto flex max-w-md flex-col items-center border-[var(--primary)]/30 px-6 py-10 text-center">
+      <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--primary)]">
         <Icon name="alert" size={24} />
       </span>
-      <h3 className="font-display text-2xl uppercase">{title}</h3>
-      {body && <p className="mt-2 text-sm text-[#78665A]">{body}</p>}
+      <h3 className="font-serif text-2xl font-bold text-[var(--text)]">{title}</h3>
+      {body && <p className="mt-2 text-sm text-[var(--text-muted)]">{body}</p>}
       {onRetry && (
-        <Button tone="tomato" className="mt-5" icon="refresh" onClick={onRetry}>
+        <Button tone="burgundy" className="mt-5" icon="refresh" onClick={onRetry}>
           Try again
         </Button>
       )}
@@ -335,17 +334,17 @@ export function ErrorState({ title = "Something went wrong", body, onRetry }: { 
 export function SampleNotice({ className }: { className?: string }) {
   if (DATA_VERIFIED) return null;
   return (
-    <div className={cn("flex items-start gap-2.5 rounded-2xl border border-[#241A16]/10 bg-white px-4 py-3 text-xs text-[#78665A]", className)}>
-      <Icon name="info" size={16} className="mt-0.5 shrink-0 text-[#F28C28]" />
+    <div className={cn("flex items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--text-muted)]", className)}>
+      <Icon name="info" size={16} className="mt-0.5 shrink-0 text-[var(--orange)]" />
       <p>
-        Stall names, menus, prices and positions shown are <strong className="font-semibold text-[#241A16]">sample data pending organiser verification</strong>.
+        Stall names, menus, prices and positions shown are <strong className="font-semibold text-[var(--text)]">sample data pending organiser verification</strong>.
       </p>
     </div>
   );
 }
 
 /* ───────── Brand Logo (Aditya University emblem + COLOURS ’27) ───────── */
-export function Logo({ compact }: { light?: boolean; compact?: boolean }) {
+export function Logo({ light, compact }: { light?: boolean; compact?: boolean }) {
   return (
     <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap", compact ? "gap-1.5" : "gap-2.5")}>
       <img
@@ -353,18 +352,19 @@ export function Logo({ compact }: { light?: boolean; compact?: boolean }) {
         alt="Aditya University"
         className={cn("w-auto shrink-0 object-contain", compact ? "h-[18px] min-[390px]:h-5" : "h-9")}
       />
-      <span className={cn("w-px shrink-0 bg-white/25", compact ? "h-3.5" : "h-6")} />
+      <span className={cn("w-px shrink-0", light ? "bg-white/25" : "bg-[var(--border)]", compact ? "h-3.5" : "h-6")} />
       <span className="flex flex-col leading-none">
         <span
           className={cn(
-            "font-display uppercase tracking-wide text-white",
-            compact ? "text-[11px] min-[390px]:text-xs" : "text-base sm:text-lg",
+            "font-serif font-bold tracking-wide",
+            light ? "text-white" : "text-[var(--text)]",
+            compact ? "text-xs min-[390px]:text-sm" : "text-base sm:text-lg",
           )}
         >
-          COLOURS <span className="text-[#F5B82E]">’27</span>
+          COLOURS <span className={light ? "text-[#E3BA66]" : "text-[var(--primary)]"}>’27</span>
         </span>
         {!compact && (
-          <span className="mt-0.5 text-[0.55rem] font-semibold uppercase tracking-[0.22em] text-[#FFF6DE]/75">
+          <span className={cn("mt-0.5 text-[0.55rem] font-semibold uppercase tracking-[0.22em]", light ? "text-white/75" : "text-[var(--text-muted)]")}>
             Food Festival
           </span>
         )}
@@ -399,13 +399,13 @@ export function Marquee({ items, className }: { items: string[]; className?: str
 export function Field({ label, hint, error, children, htmlFor }: { label: string; hint?: string; error?: string; children: ReactNode; htmlFor?: string }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#241A16]">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
         {label}
       </label>
       {children}
-      {hint && !error && <p className="mt-1 text-xs text-[#78665A]">{hint}</p>}
+      {hint && !error && <p className="mt-1 text-xs text-[var(--text-muted)]">{hint}</p>}
       {error && (
-        <p role="alert" className="mt-1 text-xs font-semibold text-[#D94332]">
+        <p role="alert" className="mt-1 text-xs font-semibold text-[var(--primary)]">
           {error}
         </p>
       )}
@@ -414,4 +414,4 @@ export function Field({ label, hint, error, children, htmlFor }: { label: string
 }
 
 export const inputCls =
-  "min-h-11 w-full rounded-xl border border-[#241A16]/15 bg-white px-4 text-sm font-medium text-[#241A16] placeholder:text-[#78665A]/55 focus:border-[#F28C28] focus:outline-none";
+  "min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--primary)] focus:outline-none";

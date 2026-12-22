@@ -1,8 +1,8 @@
-import { env, parseCustomProviders, supabaseAdminConfigured, type Env } from "../config/env.js";
-import { getSupabaseAdmin } from "../db/supabase.js";
+import { databaseConfigured, env, parseCustomProviders, type Env } from "../config/env.js";
+import { query } from "../db/pool.js";
 import { executeAnthropic } from "./adapters/anthropic.js";
 import { executeCohere } from "./adapters/cohere.js";
-import { executeGemini } from "./adapters/gemini.js";
+import { executeGemini, executeGeminiStream } from "./adapters/gemini.js";
 import { executeOpenAICompatible } from "./adapters/openaiCompatible.js";
 import { BUILTIN_PROVIDERS } from "./catalog.js";
 import type {
@@ -11,6 +11,7 @@ import type {
   AICompletionResult,
   ProviderDefinition,
   ProviderExecutor,
+  ProviderStreamExecutor,
   ProviderHealth,
   ProviderProtocol,
 } from "./types.js";
@@ -34,6 +35,10 @@ const EXECUTORS: Partial<Record<ProviderProtocol, ProviderExecutor>> = {
   gemini: executeGemini,
   anthropic: executeAnthropic,
   cohere: executeCohere,
+};
+
+const STREAM_EXECUTORS: Partial<Record<ProviderProtocol, ProviderStreamExecutor>> = {
+  gemini: executeGeminiStream,
 };
 
 function splitKeys(raw?: string): string[] {
@@ -268,6 +273,69 @@ export class AIProviderRegistry {
     throw new Error(`All candidate AI providers failed: ${errors.join(" | ")}`);
   }
 
+  /** Streams tokens from providers that support a native streaming protocol. */
+  async completeStream(
+    req: AICompletionRequest,
+    onChunk: (chunk: string) => void,
+    signal?: AbortSignal,
+  ): Promise<AICompletionResult> {
+    const candidates = this.selectCandidates(req.capability, req.preferredProviders);
+    if (candidates.length === 0) {
+      throw new NoAIProviderAvailableError(
+        `No configured AI provider supports capability "${req.capability}". Add an API key in server/.env.`,
+      );
+    }
+
+    const streamingErrors: string[] = [];
+    for (const candidate of candidates) {
+      let streamExecutor = STREAM_EXECUTORS[candidate.def.protocol];
+      if (!streamExecutor && candidate.def.protocol === "gemini") {
+        streamExecutor = executeGeminiStream;
+      }
+      if (!streamExecutor) {
+        streamingErrors.push(`${candidate.def.id}: protocol ${candidate.def.protocol} does not support native streaming`);
+        continue;
+      }
+      const apiKey = candidate.keys[candidate.keyCursor % candidate.keys.length];
+      candidate.keyCursor = (candidate.keyCursor + 1) % candidate.keys.length;
+      const start = Date.now();
+      candidate.requests += 1;
+      candidate.lastUsedAt = new Date().toISOString();
+      try {
+        const out = await streamExecutor(candidate.def, apiKey, {
+          ...req,
+          timeoutMs: Math.min(req.timeoutMs ?? this.defaultTimeoutMs, this.maxTotalTimeMs),
+        }, onChunk, signal);
+        const latencyMs = Date.now() - start;
+        candidate.successes += 1;
+        candidate.totalLatencyMs += latencyMs;
+        candidate.cooldownUntil = null;
+        candidate.lastError = null;
+        void this.recordUsage(candidate.def.id, out.model ?? candidate.def.defaultModel, req.capability, "success", latencyMs, out.tokensIn, out.tokensOut);
+        return {
+          text: out.text,
+          providerId: candidate.def.id,
+          model: out.model ?? candidate.def.defaultModel,
+          latencyMs,
+          tokensIn: out.tokensIn,
+          tokensOut: out.tokensOut,
+        };
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        const status = (err as { status?: number }).status;
+        candidate.failures += 1;
+        candidate.lastError = err instanceof Error ? err.message : String(err);
+        streamingErrors.push(`${candidate.def.id}: ${candidate.lastError}`);
+        if (status === 429 || status === 503) candidate.cooldownUntil = Date.now() + this.cooldownMs;
+      }
+    }
+
+    if (streamingErrors.length > 0) {
+      throw new Error(`Native AI streaming failed: ${streamingErrors.join(" | ")}`);
+    }
+    throw new NoAIProviderAvailableError("No configured AI provider supports native streaming.");
+  }
+
   private toHealth(p: RuntimeProvider): ProviderHealth {
     const now = Date.now();
     const configured = p.keys.length > 0;
@@ -305,19 +373,14 @@ export class AIProviderRegistry {
     tokensOut = 0,
     errorMessage?: string,
   ): Promise<void> {
-    if (!supabaseAdminConfigured || env.NODE_ENV === "test") return;
+    if (!databaseConfigured || env.NODE_ENV === "test") return;
     try {
-      const sb = getSupabaseAdmin();
-      await sb.from("ai_provider_usage").insert({
-        provider_id: providerId,
-        model,
-        capability,
-        status,
-        latency_ms: latencyMs,
-        tokens_in: tokensIn,
-        tokens_out: tokensOut,
-        error_message: errorMessage ?? null,
-      });
+      await query(
+        `INSERT INTO ai_provider_usage
+          (provider_id, model, capability, status, latency_ms, tokens_in, tokens_out, error_message)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [providerId, model, capability, status, latencyMs, tokensIn, tokensOut, errorMessage ?? null],
+      );
     } catch {
       // Never fail an AI request due to telemetry persistence
     }

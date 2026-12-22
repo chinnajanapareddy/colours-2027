@@ -272,6 +272,7 @@ export const announcements: AnnouncementItem[] = [
 export const groundMap = raw.map as GroundMapData;
 
 let syncPromise: Promise<void> | null = null;
+let latestSyncRequest = 0;
 let dataVersion = 0;
 const listeners = new Set<() => void>();
 export const subscribeFestivalData = (fn: () => void) => {
@@ -283,15 +284,22 @@ export const subscribeFestivalData = (fn: () => void) => {
 export const getFestivalDataVersion = () => dataVersion;
 
 export function syncFestivalFromBackend(force = false): Promise<void> {
-  const base = (import.meta.env.VITE_COLOURS_AI_URL ?? "").replace(/\/+$/, "");
-  if (!base) return Promise.resolve();
+  const base = (
+    import.meta.env.VITE_COLOURS_AI_URL?.trim() ||
+    (import.meta.env.DEV ? "http://localhost:4000" : "")
+  ).replace(/\/+$/, "");
   if (syncPromise && !force) return syncPromise;
 
-  syncPromise = fetch(`${base}/api/festival`)
-    .then((r) => (r.ok ? r.json() : null))
+  const requestId = ++latestSyncRequest;
+  const request = fetch(`${base}/api/festival`, { cache: "no-store" })
+    .then((response) => {
+      if (!response.ok) throw new Error(`Festival API request failed (${response.status}).`);
+      return response.json();
+    })
     .then((data) => {
-      if (!data) return;
-      if (Array.isArray(data.categories) && data.categories.length > 0) {
+      if (requestId !== latestSyncRequest) return;
+      if (!data || typeof data !== "object") return;
+      if (Array.isArray(data.categories)) {
         categories.splice(
           0,
           categories.length,
@@ -301,13 +309,13 @@ export function syncFestivalFromBackend(force = false): Promise<void> {
           })),
         );
       }
-      if (Array.isArray(data.stalls) && data.stalls.length > 0) {
+      if (Array.isArray(data.stalls)) {
         const existingById = new Map(stalls.map((s) => [s.id, s]));
         const nextStalls: Stall[] = data.stalls.map((s: any) => ({
           ...(existingById.get(s.id) ?? {}),
           ...s,
           image: img(s.image ?? existingById.get(s.id)?.image ?? "/img/biryani.jpg"),
-          accent: s.accent ?? existingById.get(s.id)?.accent ?? "#F97316",
+          accent: s.accent ?? existingById.get(s.id)?.accent ?? "#8A574B",
           description: s.description ?? existingById.get(s.id)?.description ?? s.tagline ?? "",
         }));
         stalls.splice(0, stalls.length, ...nextStalls);
@@ -337,7 +345,7 @@ export function syncFestivalFromBackend(force = false): Promise<void> {
         });
         slots.splice(0, slots.length, ...syncedSlots);
       }
-      if (Array.isArray(data.menuItems) && data.menuItems.length > 0) {
+      if (Array.isArray(data.menuItems)) {
         menuItems.splice(
           0,
           menuItems.length,
@@ -348,7 +356,7 @@ export function syncFestivalFromBackend(force = false): Promise<void> {
           })),
         );
       }
-      if (Array.isArray(data.offers) && data.offers.length > 0) {
+      if (Array.isArray(data.offers)) {
         offers.splice(
           0,
           offers.length,
@@ -358,31 +366,36 @@ export function syncFestivalFromBackend(force = false): Promise<void> {
           })),
         );
       }
-      if (Array.isArray(data.events) && data.events.length > 0) {
+      if (Array.isArray(data.events)) {
         events.splice(0, events.length, ...data.events);
       }
-      if (Array.isArray(data.announcements) && data.announcements.length > 0) {
+      if (Array.isArray(data.announcements)) {
         announcements.splice(0, announcements.length, ...data.announcements);
       }
       dataVersion += 1;
       listeners.forEach((fn) => fn());
     })
-    .catch(() => {});
+    .catch((error: unknown) => {
+      console.error("Festival data sync failed; keeping the bundled festival data.", error);
+    });
 
-  return syncPromise;
+  syncPromise = request;
+  return request.finally(() => {
+    if (syncPromise === request) syncPromise = null;
+  });
 }
 
 export const CATEGORY_COLOURS: Record<string, { bg: string; fg: string; hex: string }> = {
-  biryani: { bg: "bg-[#F28C28]", fg: "text-white", hex: "#F28C28" },
-  momos: { bg: "bg-[#D94332]", fg: "text-white", hex: "#D94332" },
-  "south-indian": { bg: "bg-[#F5B82E]", fg: "text-[#241A16]", hex: "#F5B82E" },
-  chaat: { bg: "bg-[#9E2424]", fg: "text-white", hex: "#9E2424" },
-  "fast-food": { bg: "bg-[#F28C28]", fg: "text-white", hex: "#F28C28" },
-  rolls: { bg: "bg-[#641919]", fg: "text-white", hex: "#641919" },
-  desserts: { bg: "bg-[#F5B82E]", fg: "text-[#241A16]", hex: "#F5B82E" },
-  beverages: { bg: "bg-[#D94332]", fg: "text-white", hex: "#D94332" },
-  games: { bg: "bg-[#7C3AED]", fg: "text-white", hex: "#7C3AED" },
-  pending: { bg: "bg-[#78665A]", fg: "text-white", hex: "#78665A" },
+  biryani: { bg: "bg-[#681B2C]", fg: "text-white", hex: "#681B2C" },
+  momos: { bg: "bg-[#8A574B]", fg: "text-white", hex: "#8A574B" },
+  "south-indian": { bg: "bg-[#F3EEE6]", fg: "text-[#191615]", hex: "#F3EEE6" },
+  chaat: { bg: "bg-[#681B2C]", fg: "text-white", hex: "#681B2C" },
+  "fast-food": { bg: "bg-[#8A574B]", fg: "text-white", hex: "#8A574B" },
+  rolls: { bg: "bg-[#4F1220]", fg: "text-white", hex: "#4F1220" },
+  desserts: { bg: "bg-[#F3EEE6]", fg: "text-[#191615]", hex: "#F3EEE6" },
+  beverages: { bg: "bg-[#8A574B]", fg: "text-white", hex: "#8A574B" },
+  games: { bg: "bg-[#681B2C]", fg: "text-white", hex: "#681B2C" },
+  pending: { bg: "bg-[#817873]", fg: "text-white", hex: "#817873" },
 };
 
 export const stallById = (id: string) => stalls.find((s) => s.id === id || s.stallNumber === id.padStart(3, "0"));

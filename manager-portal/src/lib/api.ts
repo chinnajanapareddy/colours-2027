@@ -1,9 +1,9 @@
-import { supabase } from "./supabase";
+import { getAccessToken, refreshAccessToken } from "./session";
 
 const rawApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.trim() ?? "";
 const API_BASE = (rawApiBase || (import.meta.env.DEV ? "http://localhost:4000" : "")).replace(/\/+$/, "");
 
-const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // Keep JSON base64 payload safely under Vercel's 4.5 MB limit
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 
 export interface Stall {
   id: string;
@@ -61,21 +61,22 @@ export interface ManagerProfile {
 }
 
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!API_BASE) {
-    throw new Error("Missing VITE_API_URL environment variable for Manager Portal backend.");
-  }
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
+  let token = getAccessToken();
   if (!token) throw new Error("Not authenticated.");
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const send = (accessToken: string) => fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${accessToken}`,
       ...(init.headers ?? {}),
     },
   });
+  let res = await send(token);
+  if (res.status === 401) {
+    token = await refreshAccessToken();
+    res = await send(token);
+  }
 
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -157,5 +158,26 @@ export const managerApi = {
     apiFetch<{ offer: Offer }>(`/api/manager/stalls/${stallId}/offers`, {
       method: "POST",
       body: JSON.stringify(body),
+    }),
+  updateOffer: (
+    id: string,
+    body: Partial<{
+      title: string;
+      type: string;
+      description: string;
+      originalPrice: number;
+      offerPrice: number;
+      validFrom: string;
+      validTo: string;
+      image: string;
+    }>,
+  ) =>
+    apiFetch<{ offer: Offer }>(`/api/manager/offers/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteOffer: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/api/manager/offers/${id}`, {
+      method: "DELETE",
     }),
 };

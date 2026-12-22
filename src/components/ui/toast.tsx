@@ -33,9 +33,9 @@ export function ToastHost() {
       {list.map((t) => (
         <div
           key={t.id}
-          className="animate-pop glass-dark pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-full px-4 py-2.5 text-sm font-semibold text-white"
+          className="animate-pop glass-white pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-full px-4 py-2.5 text-sm font-semibold text-[var(--text)]"
         >
-          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#FFC928] text-[#17151B]">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--primary)] text-white">
             <Icon name="check" size={12} stroke={3} />
           </span>
           <span>{t.msg}</span>

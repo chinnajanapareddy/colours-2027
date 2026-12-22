@@ -1,234 +1,191 @@
 import { Router } from "express";
 import { z } from "zod";
+import { hashPassword } from "../auth/credentials.js";
 import { loadFestivalContext } from "../ai/agents/context.js";
 import { invalidateFestivalCache } from "../cache/festivalCache.js";
-import { supabaseAdminConfigured } from "../config/env.js";
 import { PROHIBITED_GAME_NAMES } from "../data/officialFestivalData.js";
-import { getSupabaseAdmin } from "../db/supabase.js";
-import { requireRole } from "../middleware/auth.js";
+import { saveUploadedImage } from "../files/media.js";
+import { pool, query } from "../db/pool.js";
+import { updateRow } from "../db/records.js";
+import { requireAdmin } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 
 export const adminRouter = Router();
 
-adminRouter.use("/api/admin", requireRole("admin"));
+adminRouter.use("/api/admin", requireAdmin());
 
-function adminDb() {
-  if (!supabaseAdminConfigured) {
-    throw new HttpError(503, "Supabase admin credentials are not configured.");
-  }
-  return getSupabaseAdmin();
-}
-
-/** Admin Manager Management (create, activate/suspend, assign up to 10 stalls) */
 adminRouter.get("/api/admin/managers", async (_req, res, next) => {
   try {
-    const sb = adminDb();
-    const [{ data: managers, error: mgrErr }, { data: assignments, error: assErr }] = await Promise.all([
-      sb.from("profiles").select("*").eq("role", "manager").order("created_at", { ascending: false }),
-      sb.from("stall_managers").select("manager_id, stall_id, assigned_at"),
+    const [{ rows: managers }, { rows: assignments }] = await Promise.all([
+      query("SELECT * FROM profiles WHERE role = 'manager' ORDER BY created_at DESC"),
+      query("SELECT manager_id, stall_id, assigned_at FROM stall_managers"),
     ]);
-    if (mgrErr) throw new HttpError(500, mgrErr.message);
-    if (assErr) throw new HttpError(500, assErr.message);
-
     const byManager = new Map<string, string[]>();
-    for (const a of assignments ?? []) {
-      const list = byManager.get(a.manager_id) ?? [];
-      list.push(a.stall_id);
-      byManager.set(a.manager_id, list);
+    for (const assignment of assignments) {
+      const list = byManager.get(assignment.manager_id) ?? [];
+      list.push(assignment.stall_id);
+      byManager.set(assignment.manager_id, list);
     }
-
     res.json({
-      managers: (managers ?? []).map((m: any) => ({
-        ...m,
-        assignedStallIds: byManager.get(m.id) ?? [],
+      managers: managers.map((manager) => ({
+        ...manager,
+        assignedStallIds: byManager.get(manager.id) ?? [],
       })),
     });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.post("/api/admin/managers", async (req, res, next) => {
+  const client = await pool.connect();
   try {
-    const body = z
-      .object({
-        email: z.string().email(),
-        password: z.string().min(8),
-        fullName: z.string().min(2).max(120),
-        mobile: z.string().max(20).optional(),
-        stallIds: z.array(z.string()).max(10, "A manager can be assigned at most 10 stalls.").default([]),
-      })
-      .parse(req.body);
-
-    const sb = adminDb();
-    const { data: created, error: authErr } = await sb.auth.admin.createUser({
-      email: body.email,
-      password: body.password,
-      email_confirm: true,
-      app_metadata: { role: "manager" },
-      user_metadata: { full_name: body.fullName, mobile: body.mobile },
-    });
-    if (authErr || !created.user) {
-      throw new HttpError(400, authErr?.message ?? "Failed to create manager user.");
-    }
-
-    await sb
-      .from("profiles")
-      .upsert({
-        id: created.user.id,
-        email: body.email,
-        full_name: body.fullName,
-        mobile: body.mobile ?? null,
-        role: "manager",
-        status: "active",
-      });
-
+    const body = z.object({
+      email: z.string().email(),
+      password: z.string().min(8).max(200),
+      fullName: z.string().min(2).max(120),
+      mobile: z.string().max(20).optional(),
+      stallIds: z.array(z.string()).max(10, "A manager can be assigned at most 10 stalls.").default([]),
+    }).parse(req.body);
     const uniqueStalls = Array.from(new Set(body.stallIds));
-    if (uniqueStalls.length > 0) {
-      const { error: assignErr } = await sb.from("stall_managers").insert(
-        uniqueStalls.map((stallId) => ({
-          manager_id: created.user!.id,
-          stall_id: stallId,
-          assigned_by: req.user!.id,
-        })),
-      );
-      if (assignErr) throw new HttpError(400, assignErr.message);
-    }
 
-    const { data: profile } = await sb.from("profiles").select("*").eq("id", created.user.id).maybeSingle();
+    await client.query("BEGIN");
+    const { rows: createdUsers } = await client.query<{ id: string; email: string }>(
+      `INSERT INTO app_users (email, password_hash, phone, email_confirmed_at)
+       VALUES (lower($1), $2, $3, now()) RETURNING id, email`,
+      [body.email, hashPassword(body.password), body.mobile ?? null],
+    );
+    const user = createdUsers[0];
+    const { rows: profiles } = await client.query(
+      `INSERT INTO profiles (id, email, full_name, mobile, role, status)
+       VALUES ($1, $2, $3, $4, 'manager', 'active') RETURNING *`,
+      [user.id, user.email, body.fullName, body.mobile ?? null],
+    );
+    if (uniqueStalls.length) {
+      const { rowCount } = await client.query(
+        "SELECT id FROM stalls WHERE id = ANY($1::text[])",
+        [uniqueStalls],
+      );
+      if (rowCount !== uniqueStalls.length) throw new HttpError(400, "One or more selected stalls do not exist.");
+      await client.query(
+        `INSERT INTO stall_managers (manager_id, stall_id, assigned_by)
+         SELECT $1, selected.stall_id, $3 FROM unnest($2::text[]) AS selected(stall_id)`,
+        [user.id, uniqueStalls, req.user!.id],
+      );
+    }
+    await client.query("COMMIT");
     invalidateFestivalCache();
-    res.status(201).json({
-      manager: profile ?? { id: created.user.id, email: body.email, full_name: body.fullName, role: "manager", status: "active" },
-      assignedStallIds: uniqueStalls,
-    });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ manager: profiles[0], assignedStallIds: uniqueStalls });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      next(new HttpError(409, "An account with this email already exists."));
+      return;
+    }
+    next(error);
+  } finally {
+    client.release();
   }
 });
 
 adminRouter.patch("/api/admin/managers/:id/status", async (req, res, next) => {
   try {
     const body = z.object({ status: z.enum(["active", "suspended"]) }).parse(req.body);
-    const sb = adminDb();
-    const { data, error } = await sb
-      .from("profiles")
-      .update({ status: body.status })
-      .eq("id", req.params.id)
-      .eq("role", "manager")
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
-    res.json({ manager: data });
-  } catch (err) {
-    next(err);
+    const { rows } = await query(
+      "UPDATE profiles SET status = $1 WHERE id = $2 AND role = 'manager' RETURNING *",
+      [body.status, req.params.id],
+    );
+    if (!rows[0]) throw new HttpError(404, "Manager not found.");
+    res.json({ manager: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.put("/api/admin/managers/:id/stalls", async (req, res, next) => {
+  const client = await pool.connect();
   try {
-    const body = z
-      .object({
-        stallIds: z.array(z.string()).max(10, "A manager can be assigned at most 10 stalls."),
-      })
-      .parse(req.body);
-
+    const body = z.object({
+      stallIds: z.array(z.string()).max(10, "A manager can be assigned at most 10 stalls."),
+    }).parse(req.body);
     const uniqueStalls = Array.from(new Set(body.stallIds));
-    const sb = adminDb();
-
-    const { data: mgr, error: mgrErr } = await sb
-      .from("profiles")
-      .select("id, role")
-      .eq("id", req.params.id)
-      .eq("role", "manager")
-      .maybeSingle();
-    if (mgrErr) throw new HttpError(500, mgrErr.message);
-    if (!mgr) throw new HttpError(404, "Manager not found.");
-
-    const { error: delErr } = await sb.from("stall_managers").delete().eq("manager_id", req.params.id);
-    if (delErr) throw new HttpError(400, delErr.message);
-
-    if (uniqueStalls.length > 0) {
-      const { error: insErr } = await sb.from("stall_managers").insert(
-        uniqueStalls.map((stallId) => ({
-          manager_id: req.params.id,
-          stall_id: stallId,
-          assigned_by: req.user!.id,
-        })),
-      );
-      if (insErr) throw new HttpError(400, insErr.message);
+    await client.query("BEGIN");
+    const { rows: managers } = await client.query(
+      "SELECT id FROM profiles WHERE id = $1 AND role = 'manager' FOR UPDATE",
+      [req.params.id],
+    );
+    if (!managers[0]) throw new HttpError(404, "Manager not found.");
+    if (uniqueStalls.length) {
+      const { rowCount } = await client.query("SELECT id FROM stalls WHERE id = ANY($1::text[])", [uniqueStalls]);
+      if (rowCount !== uniqueStalls.length) throw new HttpError(400, "One or more selected stalls do not exist.");
     }
-
+    await client.query("DELETE FROM stall_managers WHERE manager_id = $1", [req.params.id]);
+    if (uniqueStalls.length) {
+      await client.query(
+        `INSERT INTO stall_managers (manager_id, stall_id, assigned_by)
+         SELECT $1, selected.stall_id, $3 FROM unnest($2::text[]) AS selected(stall_id)`,
+        [req.params.id, uniqueStalls, req.user!.id],
+      );
+    }
+    await client.query("COMMIT");
     invalidateFestivalCache();
     res.json({ managerId: req.params.id, assignedStallIds: uniqueStalls });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    next(error);
+  } finally {
+    client.release();
   }
 });
 
-/** Offer approvals */
 adminRouter.get("/api/admin/offers", async (_req, res, next) => {
   try {
-    const sb = adminDb();
-    const { data, error } = await sb.from("offers").select("*").order("created_at", { ascending: false });
-    if (error) throw new HttpError(500, error.message);
-    res.json({ offers: data ?? [] });
-  } catch (err) {
-    next(err);
+    const { rows } = await query("SELECT * FROM offers ORDER BY created_at DESC");
+    res.json({ offers: rows });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.post("/api/admin/offers/:id/review", async (req, res, next) => {
   try {
     const body = z.object({ decision: z.enum(["approved", "rejected"]) }).parse(req.body);
-    const sb = adminDb();
-    const { data, error } = await sb
-      .from("offers")
-      .update({ approval_status: body.decision })
-      .eq("id", req.params.id)
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
+    const offer = await updateRow("offers", "id", req.params.id, { approval_status: body.decision });
+    if (!offer) throw new HttpError(404, "Offer not found.");
     invalidateFestivalCache();
-    res.json({ offer: data });
-  } catch (err) {
-    next(err);
+    res.json({ offer });
+  } catch (error) {
+    next(error);
   }
 });
 
-/** Festival config & verification toggle */
 adminRouter.patch("/api/admin/festival", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        name: z.string().optional(),
-        dates: z.string().optional(),
-        venue: z.string().optional(),
-        dataVerified: z.boolean().optional(),
-      })
-      .parse(req.body);
-
-    const sb = adminDb();
-    const patch: Record<string, unknown> = {};
-    if (body.name !== undefined) patch.name = body.name;
-    if (body.dates !== undefined) patch.dates = body.dates;
-    if (body.venue !== undefined) patch.venue = body.venue;
-    if (body.dataVerified !== undefined) patch.data_verified = body.dataVerified;
-
-    const { data, error } = await sb
-      .from("festival_config")
-      .update(patch)
-      .eq("id", "colours-2027")
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
+    const body = z.object({
+      name: z.string().optional(),
+      dates: z.string().optional(),
+      venue: z.string().optional(),
+      dataVerified: z.boolean().optional(),
+    }).parse(req.body);
+    const update: Record<string, unknown> = {};
+    if (body.name !== undefined) update.name = body.name;
+    if (body.dates !== undefined) update.dates = body.dates;
+    if (body.venue !== undefined) update.venue = body.venue;
+    if (body.dataVerified !== undefined) update.data_verified = body.dataVerified;
+    if (Object.keys(update).length === 0) throw new HttpError(400, "Provide at least one festival field to update.");
+    const { rows } = await query(
+      `UPDATE festival_config SET ${Object.keys(update).map((column, i) => `"${column}" = $${i + 1}`).join(", ")}
+       WHERE id = $${Object.keys(update).length + 1} RETURNING *`,
+      [...Object.values(update), "colours-2027"],
+    );
+    if (!rows[0]) throw new HttpError(404, "Festival configuration not found.");
     invalidateFestivalCache();
-    res.json({ festival: data });
-  } catch (err) {
-    next(err);
+    res.json({ festival: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
-/** Events & schedule management */
 const EventSchema = z.object({
   title: z.string().min(2).max(160),
   description: z.string().max(1000).default(""),
@@ -244,207 +201,163 @@ const EventSchema = z.object({
 adminRouter.post("/api/admin/events", async (req, res, next) => {
   try {
     const body = EventSchema.parse(req.body);
-    const sb = adminDb();
-    const { data, error } = await sb
-      .from("events")
-      .insert({
-        title: body.title,
-        description: body.description,
-        category: body.category,
-        venue: body.venue,
-        day_iso: body.dayIso,
-        start_time: body.startTime,
-        end_time: body.endTime,
-        featured: body.featured,
-        status: body.status,
-      })
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
+    const { rows } = await query(
+      `INSERT INTO events (title, description, category, venue, day_iso, start_time, end_time, featured, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [body.title, body.description, body.category, body.venue, body.dayIso, body.startTime, body.endTime, body.featured, body.status],
+    );
     invalidateFestivalCache();
-    res.status(201).json({ event: data });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ event: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.patch("/api/admin/events/:id", async (req, res, next) => {
   try {
     const body = EventSchema.partial().parse(req.body);
-    const sb = adminDb();
-    const patch: Record<string, unknown> = {};
-    if (body.title !== undefined) patch.title = body.title;
-    if (body.description !== undefined) patch.description = body.description;
-    if (body.category !== undefined) patch.category = body.category;
-    if (body.venue !== undefined) patch.venue = body.venue;
-    if (body.dayIso !== undefined) patch.day_iso = body.dayIso;
-    if (body.startTime !== undefined) patch.start_time = body.startTime;
-    if (body.endTime !== undefined) patch.end_time = body.endTime;
-    if (body.featured !== undefined) patch.featured = body.featured;
-    if (body.status !== undefined) patch.status = body.status;
-
-    const { data, error } = await sb.from("events").update(patch).eq("id", req.params.id).select("*").single();
-    if (error) throw new HttpError(400, error.message);
+    const update: Record<string, unknown> = {};
+    if (body.title !== undefined) update.title = body.title;
+    if (body.description !== undefined) update.description = body.description;
+    if (body.category !== undefined) update.category = body.category;
+    if (body.venue !== undefined) update.venue = body.venue;
+    if (body.dayIso !== undefined) update.day_iso = body.dayIso;
+    if (body.startTime !== undefined) update.start_time = body.startTime;
+    if (body.endTime !== undefined) update.end_time = body.endTime;
+    if (body.featured !== undefined) update.featured = body.featured;
+    if (body.status !== undefined) update.status = body.status;
+    if (Object.keys(update).length === 0) throw new HttpError(400, "Provide at least one event field to update.");
+    const event = await updateRow("events", "id", req.params.id, update);
+    if (!event) throw new HttpError(404, "Event not found.");
     invalidateFestivalCache();
-    res.json({ event: data });
-  } catch (err) {
-    next(err);
+    res.json({ event });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.delete("/api/admin/events/:id", async (req, res, next) => {
   try {
-    const sb = adminDb();
-    const { error } = await sb.from("events").delete().eq("id", req.params.id);
-    if (error) throw new HttpError(400, error.message);
+    await query("DELETE FROM events WHERE id = $1", [req.params.id]);
     invalidateFestivalCache();
     res.json({ ok: true });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 });
 
-/** Ground map slot assignment */
 adminRouter.patch("/api/admin/slots/:id", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        availability: z.enum(["available", "occupied", "reserved"]).optional(),
-        stallId: z.string().nullable().optional(),
-      })
-      .parse(req.body);
-    const sb = adminDb();
+    const body = z.object({
+      availability: z.enum(["available", "occupied", "reserved"]).optional(),
+      stallId: z.string().nullable().optional(),
+    }).parse(req.body);
     const patch: Record<string, unknown> = {};
     if (body.availability !== undefined) patch.availability = body.availability;
     if (body.stallId !== undefined) patch.stall_id = body.stallId;
-
-    const { data, error } = await sb.from("map_slots").update(patch).eq("id", req.params.id).select("*").single();
-    if (error) throw new HttpError(400, error.message);
+    if (Object.keys(patch).length === 0) throw new HttpError(400, "Provide a slot field to update.");
+    const slot = await updateRow("map_slots", "id", req.params.id, patch);
+    if (!slot) throw new HttpError(404, "Map slot not found.");
     invalidateFestivalCache();
-    res.json({ slot: data });
-  } catch (err) {
-    next(err);
+    res.json({ slot });
+  } catch (error) {
+    next(error);
   }
 });
 
-/** Users & roles */
 adminRouter.get("/api/admin/users", async (_req, res, next) => {
   try {
-    const sb = adminDb();
-    const { data, error } = await sb.from("profiles").select("*").order("created_at", { ascending: false });
-    if (error) throw new HttpError(500, error.message);
-    res.json({ users: data ?? [] });
-  } catch (err) {
-    next(err);
+    const { rows } = await query("SELECT * FROM profiles ORDER BY created_at DESC");
+    res.json({ users: rows });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.patch("/api/admin/users/:id/role", async (req, res, next) => {
   try {
     const body = z.object({ role: z.enum(["user", "manager", "admin"]) }).parse(req.body);
-    const sb = adminDb();
-    const { data, error } = await sb
-      .from("profiles")
-      .update({ role: body.role })
-      .eq("id", req.params.id)
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
-    res.json({ user: data });
-  } catch (err) {
-    next(err);
+    const user = await updateRow("profiles", "id", req.params.id, { role: body.role });
+    if (!user) throw new HttpError(404, "User not found.");
+    res.json({ user });
+  } catch (error) {
+    next(error);
   }
 });
 
-/** AI provider usage logs */
 adminRouter.get("/api/admin/ai-usage", async (_req, res, next) => {
   try {
-    const sb = adminDb();
-    const { data, error } = await sb
-      .from("ai_provider_usage")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (error) throw new HttpError(500, error.message);
-    res.json({ usage: data ?? [] });
-  } catch (err) {
-    next(err);
+    const { rows } = await query("SELECT * FROM ai_provider_usage ORDER BY created_at DESC LIMIT 200");
+    res.json({ usage: rows });
+  } catch (error) {
+    next(error);
   }
 });
 
-/** 152-Stall Admin Management & Official Category Allocation */
-function isProhibitedCategoryInput(val?: string | null): boolean {
-  if (!val) return false;
-  const lower = val.trim().toLowerCase();
-  return (
-    lower.startsWith("prohibited-") ||
-    PROHIBITED_GAME_NAMES.some((name) => name.toLowerCase() === lower)
-  );
+function isProhibitedCategoryInput(value?: string | null): boolean {
+  if (!value) return false;
+  const lower = value.trim().toLowerCase();
+  return lower.startsWith("prohibited-") || PROHIBITED_GAME_NAMES.some((name) => name.toLowerCase() === lower);
 }
 
 adminRouter.get("/api/admin/overview", async (_req, res, next) => {
   try {
-    const ctx = await loadFestivalContext();
+    const context = await loadFestivalContext();
     res.json({
-      festival: ctx.festival,
-      stats: ctx.stats,
-      categories: ctx.categories,
-      prohibitedGames: ctx.prohibitedGames,
-      stalls: ctx.stalls,
-      menuItems: ctx.menuItems,
-      offers: ctx.offers,
-      events: ctx.events,
-      facilities: ctx.facilities,
-      announcements: ctx.announcements,
+      festival: context.festival,
+      stats: context.stats,
+      categories: context.categories,
+      prohibitedGames: context.prohibitedGames,
+      stalls: context.stalls,
+      menuItems: context.menuItems,
+      offers: context.offers,
+      events: context.events,
+      facilities: context.facilities,
+      announcements: context.announcements,
     });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.patch("/api/admin/stalls/:id", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        name: z.string().min(2).max(160).optional(),
-        vendor: z.string().min(2).max(160).optional(),
-        mainCategory: z.enum(["food", "games", "unassigned"]).optional(),
-        subcategoryId: z.string().nullable().optional(),
-        categoryIds: z.array(z.string()).optional(),
-        allocationStatus: z.enum(["confirmed", "pending_allocation", "suspended"]).optional(),
-        status: z.enum(["active", "pending", "suspended"]).optional(),
-        tagline: z.string().max(240).optional(),
-        description: z.string().max(2000).optional(),
-        image: z.string().max(1200).optional(),
-        featured: z.boolean().optional(),
-        popular: z.boolean().optional(),
-        gameName: z.string().max(160).nullable().optional(),
-        gameRules: z.string().max(2000).nullable().optional(),
-        gameDuration: z.string().max(100).nullable().optional(),
-        gamePrice: z.number().nonnegative().nullable().optional(),
-        coordinatesVerified: z.boolean().optional(),
-        x: z.number().optional(),
-        y: z.number().optional(),
-        lat: z.number().nullable().optional(),
-        lng: z.number().nullable().optional(),
-        side: z.enum(["top", "right", "bottom", "left", "pending"]).optional(),
-        zone: z.string().optional(),
-      })
-      .parse(req.body);
-
+    const body = z.object({
+      name: z.string().min(2).max(160).optional(),
+      vendor: z.string().min(2).max(160).optional(),
+      mainCategory: z.enum(["food", "games", "unassigned"]).optional(),
+      subcategoryId: z.string().nullable().optional(),
+      categoryIds: z.array(z.string()).optional(),
+      allocationStatus: z.enum(["confirmed", "pending_allocation", "suspended"]).optional(),
+      status: z.enum(["active", "pending", "suspended"]).optional(),
+      tagline: z.string().max(240).optional(),
+      description: z.string().max(2000).optional(),
+      image: z.string().max(1200).optional(),
+      featured: z.boolean().optional(),
+      popular: z.boolean().optional(),
+      gameName: z.string().max(160).nullable().optional(),
+      gameRules: z.string().max(2000).nullable().optional(),
+      gameDuration: z.string().max(100).nullable().optional(),
+      gamePrice: z.number().nonnegative().nullable().optional(),
+      coordinatesVerified: z.boolean().optional(),
+      x: z.number().optional(),
+      y: z.number().optional(),
+      lat: z.number().nullable().optional(),
+      lng: z.number().nullable().optional(),
+      side: z.enum(["top", "right", "bottom", "left", "pending"]).optional(),
+      zone: z.string().optional(),
+    }).parse(req.body);
     if (
       isProhibitedCategoryInput(body.subcategoryId) ||
       isProhibitedCategoryInput(body.gameName) ||
-      body.categoryIds?.some((c) => isProhibitedCategoryInput(c))
+      body.categoryIds?.some((category) => isProhibitedCategoryInput(category))
     ) {
       throw new HttpError(400, "Prohibited games (Dice, Cards, Lucky 7, Colour Ball) cannot be assigned.");
     }
 
-    const sb = adminDb();
-    const { data: existing } = await sb.from("stalls").select("*").eq("id", req.params.id).maybeSingle();
-    const stallNumMatch = req.params.id.match(/(\d{3})$/);
-    const stallNumber = existing?.stall_number ?? (stallNumMatch ? stallNumMatch[1] : undefined);
-
+    const { rows: currentRows } = await query("SELECT * FROM stalls WHERE id = $1", [req.params.id]);
+    const existing = currentRows[0];
+    const stallNumber = existing?.stall_number ?? req.params.id.match(/(\d{3})$/)?.[1];
     const patch: Record<string, unknown> = {};
     if (body.name !== undefined) patch.name = body.name;
     if (body.vendor !== undefined) patch.vendor = body.vendor;
@@ -454,12 +367,9 @@ adminRouter.patch("/api/admin/stalls/:id", async (req, res, next) => {
     if (body.allocationStatus !== undefined) {
       patch.allocation_status = body.allocationStatus;
       if (body.status === undefined) {
-        patch.status =
-          body.allocationStatus === "confirmed"
-            ? "active"
-            : body.allocationStatus === "suspended"
-              ? "suspended"
-              : "pending";
+        patch.status = body.allocationStatus === "confirmed"
+          ? "active"
+          : body.allocationStatus === "suspended" ? "suspended" : "pending";
       }
     }
     if (body.status !== undefined) patch.status = body.status;
@@ -474,54 +384,47 @@ adminRouter.patch("/api/admin/stalls/:id", async (req, res, next) => {
     if (body.gamePrice !== undefined) patch.game_price = body.gamePrice;
     if (body.coordinatesVerified !== undefined) patch.coordinates_verified = body.coordinatesVerified;
 
-    let updatedStall: any;
-    if (existing) {
-      const { data, error } = await sb.from("stalls").update(patch).eq("id", req.params.id).select("*").single();
-      if (error) throw new HttpError(400, error.message);
-      updatedStall = data;
-    } else {
-      const num = stallNumber ?? "000";
-      const slotId = `P${num}`;
-      await sb.from("map_slots").upsert({
-        id: slotId,
-        number: num,
-        x: Math.round(body.x ?? 0),
-        y: Math.round(body.y ?? 0),
-        width: 54,
-        height: 46,
-        side: body.side ?? "pending",
-        zone: body.zone ?? (body.mainCategory === "games" ? "game_zone" : "food_zone"),
-        coordinates_verified: Boolean(body.coordinatesVerified),
-        availability: body.allocationStatus === "confirmed" ? "occupied" : "available",
-      });
-      const { data, error } = await sb
-        .from("stalls")
-        .upsert({
-          id: req.params.id,
-          slot_id: slotId,
-          stall_number: num,
-          name: body.name ?? `Pending Allocation — Stall #${num}`,
-          vendor: body.vendor ?? "Pending Auction Allocation",
-          main_category: body.mainCategory ?? "unassigned",
-          allocation_status: body.allocationStatus ?? "pending_allocation",
-          status: body.status ?? "pending",
-          ...patch,
-        })
-        .select("*")
-        .single();
-      if (error) throw new HttpError(400, error.message);
-      updatedStall = data;
+    let stall: import("pg").QueryResultRow | null | undefined = existing;
+    if (existing && Object.keys(patch).length) {
+      stall = await updateRow("stalls", "id", req.params.id, patch);
+    } else if (!existing) {
+      const number = stallNumber ?? "000";
+      const slotId = `P${number}`;
+      await query(
+        `INSERT INTO map_slots (id, number, x, y, width, height, side, zone, coordinates_verified, availability)
+         VALUES ($1, $2, $3, $4, 54, 46, $5, $6, $7, $8)
+         ON CONFLICT (id) DO UPDATE SET x = EXCLUDED.x, y = EXCLUDED.y, side = EXCLUDED.side,
+           zone = EXCLUDED.zone, coordinates_verified = EXCLUDED.coordinates_verified`,
+        [
+          slotId, number, Math.round(body.x ?? 0), Math.round(body.y ?? 0), body.side ?? "pending",
+          body.zone ?? (body.mainCategory === "games" ? "game_zone" : "food_zone"),
+          Boolean(body.coordinatesVerified), body.allocationStatus === "confirmed" ? "occupied" : "available",
+        ],
+      );
+      const values = {
+        id: req.params.id,
+        slot_id: slotId,
+        stall_number: number,
+        name: body.name ?? `Pending Allocation — Stall #${number}`,
+        vendor: body.vendor ?? "Pending Auction Allocation",
+        main_category: body.mainCategory ?? "unassigned",
+        allocation_status: body.allocationStatus ?? "pending_allocation",
+        status: body.status ?? "pending",
+        ...patch,
+      };
+      const columns = Object.keys(values);
+      const { rows } = await query(
+        `INSERT INTO stalls (${columns.map((column) => `"${column}"`).join(", ")})
+         VALUES (${columns.map((_, index) => `$${index + 1}`).join(", ")}) RETURNING *`,
+        Object.values(values),
+      );
+      stall = rows[0];
     }
+    if (!stall) throw new HttpError(404, "Stall not found.");
 
     if (
-      updatedStall?.slot_id &&
-      (body.x !== undefined ||
-        body.y !== undefined ||
-        body.lat !== undefined ||
-        body.lng !== undefined ||
-        body.side !== undefined ||
-        body.zone !== undefined ||
-        body.coordinatesVerified !== undefined)
+      stall.slot_id &&
+      [body.x, body.y, body.lat, body.lng, body.side, body.zone, body.coordinatesVerified].some((value) => value !== undefined)
     ) {
       const slotPatch: Record<string, unknown> = {};
       if (body.x !== undefined) slotPatch.x = Math.round(body.x);
@@ -531,79 +434,59 @@ adminRouter.patch("/api/admin/stalls/:id", async (req, res, next) => {
       if (body.side !== undefined) slotPatch.side = body.side;
       if (body.zone !== undefined) slotPatch.zone = body.zone;
       if (body.coordinatesVerified !== undefined) slotPatch.coordinates_verified = body.coordinatesVerified;
-      await sb.from("map_slots").update(slotPatch).eq("id", updatedStall.slot_id);
+      await updateRow("map_slots", "id", stall.slot_id, slotPatch);
     }
-
     invalidateFestivalCache();
-    res.json({ stall: updatedStall });
-  } catch (err) {
-    next(err);
+    res.json({ stall });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.post("/api/admin/stalls/:stallId/menu", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        name: z.string().min(1).max(140),
-        price: z.number().nonnegative(),
-        diet: z.enum(["veg", "nonveg", "egg"]),
-        section: z.string().min(1).max(60).default("Mains"),
-        categoryId: z.string().nullable().optional(),
-        description: z.string().max(400).default(""),
-        image: z.string().max(1000).nullable().optional(),
-        available: z.boolean().default(true),
-        popular: z.boolean().default(false),
-        featured: z.boolean().default(false),
-      })
-      .parse(req.body);
-
-    const sb = adminDb();
-    const id = `${req.params.stallId}-${Date.now()}`;
-    const { data, error } = await sb
-      .from("menu_items")
-      .insert({
-        id,
-        stall_id: req.params.stallId,
-        name: body.name,
-        price: body.price,
-        diet: body.diet,
-        section: body.section,
-        category_id: body.categoryId ?? null,
-        description: body.description,
-        image: body.image ?? null,
-        available: body.available,
-        popular: body.popular,
-        featured: body.featured,
-      })
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
+    const body = z.object({
+      name: z.string().min(1).max(140),
+      price: z.number().nonnegative(),
+      diet: z.enum(["veg", "nonveg", "egg"]),
+      section: z.string().min(1).max(60).default("Mains"),
+      categoryId: z.string().nullable().optional(),
+      description: z.string().max(400).default(""),
+      image: z.string().max(1000).nullable().optional(),
+      available: z.boolean().default(true),
+      popular: z.boolean().default(false),
+      featured: z.boolean().default(false),
+    }).parse(req.body);
+    const { rows } = await query(
+      `INSERT INTO menu_items
+       (id, stall_id, name, price, diet, section, category_id, description, image, available, popular, featured)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
+      [
+        `${req.params.stallId}-${Date.now()}`, req.params.stallId, body.name, body.price, body.diet,
+        body.section, body.categoryId ?? null, body.description, body.image ?? null, body.available, body.popular, body.featured,
+      ],
+    );
     invalidateFestivalCache();
-    res.status(201).json({ item: data });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ item: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.patch("/api/admin/menu/:id", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        name: z.string().min(1).max(140).optional(),
-        price: z.number().nonnegative().optional(),
-        diet: z.enum(["veg", "nonveg", "egg"]).optional(),
-        section: z.string().min(1).max(60).optional(),
-        categoryId: z.string().nullable().optional(),
-        description: z.string().max(400).optional(),
-        image: z.string().max(1000).nullable().optional(),
-        available: z.boolean().optional(),
-        popular: z.boolean().optional(),
-        featured: z.boolean().optional(),
-      })
-      .parse(req.body);
-
-    const sb = adminDb();
+    const body = z.object({
+      name: z.string().min(1).max(140).optional(),
+      price: z.number().nonnegative().optional(),
+      diet: z.enum(["veg", "nonveg", "egg"]).optional(),
+      section: z.string().min(1).max(60).optional(),
+      categoryId: z.string().nullable().optional(),
+      description: z.string().max(400).optional(),
+      image: z.string().max(1000).nullable().optional(),
+      available: z.boolean().optional(),
+      popular: z.boolean().optional(),
+      featured: z.boolean().optional(),
+    }).parse(req.body);
     const patch: Record<string, unknown> = {};
     if (body.name !== undefined) patch.name = body.name;
     if (body.price !== undefined) patch.price = body.price;
@@ -615,204 +498,159 @@ adminRouter.patch("/api/admin/menu/:id", async (req, res, next) => {
     if (body.available !== undefined) patch.available = body.available;
     if (body.popular !== undefined) patch.popular = body.popular;
     if (body.featured !== undefined) patch.featured = body.featured;
-
-    const { data, error } = await sb.from("menu_items").update(patch).eq("id", req.params.id).select("*").single();
-    if (error) throw new HttpError(400, error.message);
+    if (Object.keys(patch).length === 0) throw new HttpError(400, "Provide at least one menu field to update.");
+    const item = await updateRow("menu_items", "id", req.params.id, patch);
+    if (!item) throw new HttpError(404, "Menu item not found.");
     invalidateFestivalCache();
-    res.json({ item: data });
-  } catch (err) {
-    next(err);
+    res.json({ item });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.delete("/api/admin/menu/:id", async (req, res, next) => {
   try {
-    const sb = adminDb();
-    const { error } = await sb.from("menu_items").delete().eq("id", req.params.id);
-    if (error) throw new HttpError(400, error.message);
+    await query("DELETE FROM menu_items WHERE id = $1", [req.params.id]);
     invalidateFestivalCache();
     res.json({ ok: true });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.post("/api/admin/stalls/:stallId/offers", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        title: z.string().min(2).max(140),
-        type: z.string().default("Combo"),
-        description: z.string().max(500).default(""),
-        originalPrice: z.number().nonnegative(),
-        offerPrice: z.number().nonnegative(),
-        validFrom: z.string().min(8),
-        validTo: z.string().min(8),
-        image: z.string().default("/img/biryani.jpg"),
-      })
-      .parse(req.body);
-
-    const sb = adminDb();
-    const { data, error } = await sb
-      .from("offers")
-      .insert({
-        id: `offer-${req.params.stallId}-${Date.now()}`,
-        stall_id: req.params.stallId,
-        title: body.title,
-        type: body.type,
-        description: body.description,
-        original_price: body.originalPrice,
-        offer_price: body.offerPrice,
-        valid_from: body.validFrom,
-        valid_to: body.validTo,
-        image: body.image,
-        approval_status: "approved",
-      })
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
+    const body = z.object({
+      title: z.string().min(2).max(140),
+      type: z.string().default("Combo"),
+      description: z.string().max(500).default(""),
+      originalPrice: z.number().nonnegative(),
+      offerPrice: z.number().nonnegative(),
+      validFrom: z.string().min(8),
+      validTo: z.string().min(8),
+      image: z.string().default("/img/biryani.jpg"),
+    }).parse(req.body);
+    const { rows } = await query(
+      `INSERT INTO offers
+       (id, stall_id, title, type, description, original_price, offer_price, valid_from, valid_to, image, approval_status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'approved') RETURNING *`,
+      [
+        `offer-${req.params.stallId}-${Date.now()}`, req.params.stallId, body.title, body.type,
+        body.description, body.originalPrice, body.offerPrice, body.validFrom, body.validTo, body.image,
+      ],
+    );
     invalidateFestivalCache();
-    res.status(201).json({ offer: data });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ offer: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.post("/api/admin/categories", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        id: z.string().min(2).max(80),
-        name: z.string().min(2).max(100),
-        short: z.string().min(1).max(30),
-        section: z.enum(["food", "games"]),
-        image: z.string().default("/img/biryani.jpg"),
-        blurb: z.string().max(300).default(""),
-        sortOrder: z.number().int().default(200),
-      })
-      .parse(req.body);
-
+    const body = z.object({
+      id: z.string().min(2).max(80),
+      name: z.string().min(2).max(100),
+      short: z.string().min(1).max(30),
+      section: z.enum(["food", "games"]),
+      image: z.string().default("/img/biryani.jpg"),
+      blurb: z.string().max(300).default(""),
+      sortOrder: z.number().int().default(200),
+    }).parse(req.body);
     if (isProhibitedCategoryInput(body.name) || isProhibitedCategoryInput(body.id)) {
       throw new HttpError(400, "Prohibited game categories (Dice, Cards, Lucky 7, Colour Ball) cannot be added.");
     }
-
-    const sb = adminDb();
-    const { data, error } = await sb
-      .from("categories")
-      .upsert({
-        id: body.id,
-        name: body.name,
-        short: body.short,
-        section: body.section,
-        image: body.image,
-        blurb: body.blurb,
-        sort_order: body.sortOrder,
-        is_selectable: true,
-        is_prohibited: false,
-        is_official: true,
-      })
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
+    const { rows } = await query(
+      `INSERT INTO categories (id, name, short, section, image, blurb, sort_order, is_selectable, is_prohibited, is_official)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, true, false, true)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, short = EXCLUDED.short,
+         section = EXCLUDED.section, image = EXCLUDED.image, blurb = EXCLUDED.blurb,
+         sort_order = EXCLUDED.sort_order, is_selectable = true, is_prohibited = false, is_official = true
+       RETURNING *`,
+      [body.id, body.name, body.short, body.section, body.image, body.blurb, body.sortOrder],
+    );
     invalidateFestivalCache();
-    res.status(201).json({ category: data });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ category: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.post("/api/admin/announcements", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        title: z.string().min(2).max(180),
-        body: z.string().min(2).max(1500),
-        category: z.string().default("general"),
-        pinned: z.boolean().default(false),
-        active: z.boolean().default(true),
-      })
-      .parse(req.body);
-
-    const sb = adminDb();
-    const { data, error } = await sb.from("festival_announcements").insert(body).select("*").single();
-    if (error) throw new HttpError(400, error.message);
+    const body = z.object({
+      title: z.string().min(2).max(180),
+      body: z.string().min(2).max(1500),
+      category: z.string().default("general"),
+      pinned: z.boolean().default(false),
+      active: z.boolean().default(true),
+    }).parse(req.body);
+    const { rows } = await query(
+      `INSERT INTO festival_announcements (title, body, category, pinned, active)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [body.title, body.body, body.category, body.pinned, body.active],
+    );
     invalidateFestivalCache();
-    res.status(201).json({ announcement: data });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ announcement: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.delete("/api/admin/announcements/:id", async (req, res, next) => {
   try {
-    const sb = adminDb();
-    const { error } = await sb.from("festival_announcements").delete().eq("id", req.params.id);
-    if (error) throw new HttpError(400, error.message);
+    await query("DELETE FROM festival_announcements WHERE id = $1", [req.params.id]);
     invalidateFestivalCache();
     res.json({ ok: true });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.post("/api/admin/facilities", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        id: z.string().min(2).max(80),
-        name: z.string().min(2).max(120),
-        type: z.enum(["entrance", "stage", "water", "first_aid", "restroom", "parking", "help_desk", "seating"]),
-        description: z.string().max(400).default(""),
-        x: z.number().int().nullable().optional(),
-        y: z.number().int().nullable().optional(),
-        lat: z.number().nullable().optional(),
-        lng: z.number().nullable().optional(),
-      })
-      .parse(req.body);
-    const sb = adminDb();
-    const { data, error } = await sb
-      .from("facilities")
-      .upsert({ ...body, status: "active" })
-      .select("*")
-      .single();
-    if (error) throw new HttpError(400, error.message);
+    const body = z.object({
+      id: z.string().min(2).max(80),
+      name: z.string().min(2).max(120),
+      type: z.enum(["entrance", "stage", "water", "first_aid", "restroom", "parking", "help_desk", "seating"]),
+      description: z.string().max(400).default(""),
+      x: z.number().int().nullable().optional(),
+      y: z.number().int().nullable().optional(),
+      lat: z.number().nullable().optional(),
+      lng: z.number().nullable().optional(),
+    }).parse(req.body);
+    const { rows } = await query(
+      `INSERT INTO facilities (id, name, type, description, x, y, lat, lng, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active')
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, type = EXCLUDED.type,
+         description = EXCLUDED.description, x = EXCLUDED.x, y = EXCLUDED.y,
+         lat = EXCLUDED.lat, lng = EXCLUDED.lng, status = 'active'
+       RETURNING *`,
+      [body.id, body.name, body.type, body.description, body.x ?? null, body.y ?? null, body.lat ?? null, body.lng ?? null],
+    );
     invalidateFestivalCache();
-    res.status(201).json({ facility: data });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ facility: rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 adminRouter.post("/api/admin/upload-image", async (req, res, next) => {
   try {
-    const body = z
-      .object({
-        fileName: z.string().min(1).max(120),
-        contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
-        base64: z.string().min(10),
-      })
-      .parse(req.body);
-
-    const sb = adminDb();
-    const bucket = "colours-media";
-    const { data: buckets } = await sb.storage.listBuckets();
-    if (!buckets?.some((b) => b.name === bucket)) {
-      await sb.storage.createBucket(bucket, { public: true });
-    }
-
-    const ext = body.contentType === "image/png" ? "png" : body.contentType === "image/webp" ? "webp" : "jpg";
-    const safeName = body.fileName.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40);
-    const objectPath = `admin/${Date.now()}-${safeName}.${ext}`;
-    const buffer = Buffer.from(body.base64, "base64");
-
-    const { error: upErr } = await sb.storage
-      .from(bucket)
-      .upload(objectPath, buffer, { contentType: body.contentType, upsert: false });
-    if (upErr) throw new HttpError(400, upErr.message);
-
-    const { data: pub } = sb.storage.from(bucket).getPublicUrl(objectPath);
-    res.status(201).json({ url: pub.publicUrl });
-  } catch (err) {
-    next(err);
+    const body = z.object({
+      fileName: z.string().min(1).max(120),
+      contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+      base64: z.string().min(10).max(4_200_000).regex(/^[A-Za-z0-9+/]*={0,2}$/),
+    }).parse(req.body);
+    const url = await saveUploadedImage(
+      req.user!.id,
+      body.fileName,
+      body.contentType,
+      body.base64,
+      `${req.protocol}://${req.get("host")}`,
+    );
+    res.status(201).json({ url });
+  } catch (error) {
+    next(error);
   }
 });

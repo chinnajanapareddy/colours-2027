@@ -1,4 +1,4 @@
-import { FESTIVAL_DAYS, rupee, stallById, stallNumber } from "@/data";
+﻿import { FESTIVAL_DAYS, rupee, stallById, stallNumber } from "@/data";
 import { formatTime, planStore, usePlan } from "@/lib/plan";
 import { Icon } from "../ui/Icon";
 import { Button, EmptyState, Skeleton, Sticker } from "../ui/primitives";
@@ -12,17 +12,23 @@ export function planToText(plan = planStore.get()) {
   [...plan.items]
     .sort((a, b) => a.time.localeCompare(b.time))
     .forEach((i) => {
-      const s = stallById(i.stallId);
-      lines.push(`${formatTime(i.time)} — ${i.dishName ?? "Visit"} @ ${s?.name ?? "stall"}${s ? ` (Stall ${stallNumber(s)})` : ""} · ₹${i.costPerPerson}/person`);
+      if (i.kind === "event") {
+        lines.push(`${formatTime(i.time)} — ${i.activity} @ ${i.venue ?? "venue"} · Registration fee: ${i.eventFeeInfo ?? "not published"} · Deadline: ${i.eventRegistrationDeadline ?? "not published"}`);
+        return;
+      }
+      const s = i.stallId ? stallById(i.stallId) : undefined;
+      const price = i.costPerPerson === undefined ? "price not published" : `₹${i.costPerPerson}/person`;
+      lines.push(`${formatTime(i.time)} — ${i.dishName ?? "Visit"} @ ${s?.name ?? "stall"}${s ? ` (Stall ${stallNumber(s)})` : ""} · ${price}`);
     });
-  const total = plan.items.reduce((n, i) => n + i.costPerPerson, 0);
-  lines.push("", `Estimated: ₹${total} per person · ₹${total * plan.groupSize} for ${plan.groupSize}`, "(Sample prices — pending verification)");
+  const total = plan.items.reduce((n, i) => n + (i.costPerPerson ?? 0), 0);
+  lines.push("", `Estimated food total: ₹${total} per person · ₹${total * plan.groupSize} for ${plan.groupSize}`, "(Sample prices — pending verification; event fees are separate)");
   return lines.join("\n");
 }
 
 export function PlanView({ loading }: { loading?: boolean }) {
   const plan = usePlan();
-  const total = plan.items.reduce((n, i) => n + i.costPerPerson, 0);
+  const total = plan.items.reduce((n, i) => n + (i.costPerPerson ?? 0), 0);
+  const hasEvents = plan.items.some((item) => item.kind === "event");
   const day = FESTIVAL_DAYS.find((d) => d.iso === plan.date);
   const over = plan.budget !== null && total > plan.budget;
 
@@ -66,7 +72,7 @@ export function PlanView({ loading }: { loading?: boolean }) {
 
   return (
     <div>
-      <div className="mb-5 rounded-3xl bg-[#641919] p-5 text-white shadow-xl sm:p-6">
+      <div className="mb-5 rounded-3xl bg-[var(--primary)] p-5 text-white shadow-xl sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
           <Sticker tone="mustard">{day?.label ?? plan.date}</Sticker>
           <Sticker tone="ghost">{formatTime(plan.arrive)} – {formatTime(plan.depart)}</Sticker>
@@ -84,9 +90,12 @@ export function PlanView({ loading }: { loading?: boolean }) {
           <Summary label={`For ${plan.groupSize}`} value={rupee(total * plan.groupSize)} />
         </div>
         {over && plan.budget !== null && (
-          <p role="status" className="mt-3 rounded-xl bg-[#D94332] px-3 py-2 text-xs font-bold text-white">
+          <p role="status" className="mt-3 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white">
             Over your {rupee(plan.budget)} budget by {rupee(total - plan.budget)} per person.
           </p>
+        )}
+        {hasEvents && (
+          <p className="mt-3 text-xs text-[#FFF6DE]/80">Registration fees, when published, are separate from the food total.</p>
         )}
         <p className="mt-3 text-xs text-[#FFF6DE]/75">Costs use current stall prices. Durations reflect planned tasting stops.</p>
       </div>
@@ -123,9 +132,9 @@ export function PlanView({ loading }: { loading?: boolean }) {
 
 function Summary({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
-    <div className="rounded-2xl bg-[#9E2424] px-2 py-3">
+    <div className="rounded-2xl bg-[var(--primary)] px-2 py-3">
       <p className="text-[0.62rem] font-bold uppercase tracking-wider text-[#FFF6DE]/80">{label}</p>
-      <p className={`mt-1 font-display text-2xl ${warn ? "text-[#F28C28]" : "text-[#F5B82E]"}`}>{value}</p>
+      <p className={`mt-1 font-display text-2xl ${warn ? "text-[var(--orange)]" : "text-[var(--gold)]"}`}>{value}</p>
     </div>
   );
 }

@@ -1,10 +1,13 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
+import path from "node:path";
 import { env } from "./config/env.js";
 import { optionalAuth } from "./middleware/auth.js";
 import { errorHandler } from "./middleware/error.js";
 import { adminRouter } from "./routes/admin.js";
+import { adminAuthRouter } from "./routes/adminAuth.js";
 import { agentsRouter } from "./routes/agents.js";
 import { authRouter } from "./routes/auth.js";
 import { festivalRouter } from "./routes/festival.js";
@@ -14,6 +17,12 @@ import { managersRouter } from "./routes/managers.js";
 
 export function createApp() {
   const app = express();
+  app.set("trust proxy", 1);
+  app.use("/uploads", express.static(path.resolve(env.MEDIA_DIR), {
+    immutable: true,
+    maxAge: "1y",
+    index: false,
+  }));
 
   const allowedOrigins = new Set(
     env.CORS_ORIGIN.split(",")
@@ -22,25 +31,24 @@ export function createApp() {
       .filter((s) => s !== "*"),
   );
 
-  let previewRegex: RegExp | null = null;
-  if (env.CORS_PREVIEW_REGEX.trim()) {
-    try {
-      previewRegex = new RegExp(env.CORS_PREVIEW_REGEX.trim());
-    } catch {
-      previewRegex = null;
-    }
-  }
-
   app.use(
     ((helmet as unknown as { default?: () => express.RequestHandler }).default ??
       (helmet as unknown as () => express.RequestHandler))(),
+  );
+  app.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: 120,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      message: { error: "Too many requests. Please try again shortly." },
+    }),
   );
   app.use(
     cors({
       origin(origin, callback) {
         if (!origin) return callback(null, true);
         if (allowedOrigins.has(origin)) return callback(null, true);
-        if (previewRegex && previewRegex.test(origin)) return callback(null, true);
         return callback(null, false);
       },
       credentials: true,
@@ -58,6 +66,7 @@ export function createApp() {
   app.use(authRouter);
   app.use(festivalRouter);
   app.use(managersRouter);
+  app.use(adminAuthRouter);
   app.use(adminRouter);
   app.use(userRouter);
 

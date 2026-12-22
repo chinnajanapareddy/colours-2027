@@ -82,3 +82,11 @@ export type ProviderExecutor = (
   apiKey: string,
   req: AICompletionRequest,
 ) => Promise<{ text: string; model?: string; tokensIn?: number; tokensOut?: number }>;
+
+export type ProviderStreamExecutor = (
+  def: ProviderDefinition,
+  apiKey: string,
+  req: AICompletionRequest,
+  onChunk: (chunk: string) => void,
+  signal?: AbortSignal,
+) => Promise<{ text: string; model?: string; tokensIn?: number; tokensOut?: number }>;

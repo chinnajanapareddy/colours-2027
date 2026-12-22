@@ -1,118 +1,204 @@
 import { Router } from "express";
+import type { PoolClient } from "pg";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
-import { supabaseConfigured } from "../config/env.js";
-import { getSupabaseForUser, getSupabasePublic } from "../db/supabase.js";
+import { hashPassword, verifyPassword } from "../auth/credentials.js";
+import { createSession, rotateSession, revokeSession } from "../auth/sessions.js";
+import { pool, query } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 
 export const authRouter = Router();
 
 const RegisterSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8),
+  email: z.string().email().max(254),
+  password: z.string().min(8).max(200),
   fullName: z.string().min(2).max(120),
-  mobile: z.string().optional(),
+  mobile: z.string().max(20).optional(),
 });
 
 const LoginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().email().max(254),
+  password: z.string().min(1).max(200),
 });
 
 const UpdateProfileSchema = z.object({
   fullName: z.string().min(2).max(120).optional(),
-  mobile: z.string().max(20).optional(),
-  avatarUrl: z.string().url().optional(),
+  mobile: z.string().max(20).nullable().optional(),
+  avatarUrl: z.string().url().nullable().optional(),
 });
 
-authRouter.post("/api/auth/register", async (req, res, next) => {
+const RefreshSchema = z.object({ refreshToken: z.string().min(1).max(256) });
+const registrationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+});
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+});
+
+authRouter.post("/api/auth/register", registrationLimiter, async (req, res, next) => {
+  let client: PoolClient | undefined;
+  let transactionOpen = false;
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase authentication is not configured.");
     const body = RegisterSchema.parse(req.body);
-    const sb = getSupabasePublic();
-    const { data, error } = await sb.auth.signUp({
-      email: body.email,
-      password: body.password,
-      options: {
-        data: {
-          full_name: body.fullName,
-          mobile: body.mobile,
-        },
-      },
-    });
-    if (error) throw new HttpError(400, error.message);
+    client = await pool.connect();
+    await client.query("BEGIN");
+    transactionOpen = true;
+    const user = await client.query<{ id: string; email: string }>(
+      `INSERT INTO app_users (email, password_hash, phone)
+       VALUES (lower($1), $2, $3) RETURNING id, email`,
+      [body.email, hashPassword(body.password), body.mobile ?? null],
+    );
+    const newUser = user.rows[0];
+    const profile = await client.query(
+      `INSERT INTO profiles (id, email, full_name, mobile, role, status)
+       VALUES ($1, $2, $3, $4, 'user', 'active') RETURNING *`,
+      [newUser.id, newUser.email, body.fullName, body.mobile ?? null],
+    );
+    await client.query("COMMIT");
+    transactionOpen = false;
 
     res.status(201).json({
-      user: data.user,
-      session: data.session,
-      requiresEmailConfirmation: !data.session,
+      user: { id: newUser.id, email: newUser.email },
+      profile: profile.rows[0],
+      session: await createSession(newUser.id, false),
+      requiresEmailConfirmation: false,
     });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    if (client && transactionOpen) await client.query("ROLLBACK");
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      next(new HttpError(409, "An account with this email already exists."));
+      return;
+    }
+    next(error);
+  } finally {
+    client?.release();
   }
 });
 
-authRouter.post("/api/auth/login", async (req, res, next) => {
+authRouter.post("/api/auth/login", loginLimiter, async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase authentication is not configured.");
     const body = LoginSchema.parse(req.body);
-    const sb = getSupabasePublic();
-    const { data, error } = await sb.auth.signInWithPassword({
-      email: body.email,
-      password: body.password,
-    });
-    if (error) throw new HttpError(401, error.message);
-
-    const userClient = getSupabaseForUser(data.session.access_token);
-    const { data: profile } = await userClient.from("profiles").select("*").eq("id", data.user.id).maybeSingle();
-
+    const result = await query<{
+      id: string;
+      email: string;
+      password_hash: string;
+      full_name: string;
+      role: "user" | "manager" | "admin";
+      status: "active" | "suspended";
+      mobile: string | null;
+    }>(
+      `SELECT u.id, u.email, u.password_hash, p.full_name, p.role, p.status, p.mobile
+       FROM app_users u JOIN profiles p ON p.id = u.id
+       WHERE lower(u.email) = lower($1)`,
+      [body.email],
+    );
+    const account = result.rows[0];
+    if (!account || !verifyPassword(body.password, account.password_hash)) {
+      res.status(401).json({ error: "Email or password is incorrect." });
+      return;
+    }
+    if (account.status !== "active") {
+      res.status(403).json({ error: "Account is suspended. Contact an administrator." });
+      return;
+    }
     res.json({
-      user: data.user,
-      profile,
-      session: data.session,
+      user: { id: account.id, email: account.email },
+      profile: account,
+      session: await createSession(account.id, false),
     });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
+  }
+});
+
+authRouter.post("/api/auth/refresh", async (req, res, next) => {
+  try {
+    const body = RefreshSchema.parse(req.body);
+    const refreshed = await rotateSession(body.refreshToken);
+    if (!refreshed) {
+      res.status(401).json({ error: "Session expired. Please sign in again." });
+      return;
+    }
+    res.json({ session: refreshed.session, profile: refreshed.profile });
+  } catch (error) {
+    next(error);
   }
 });
 
 authRouter.post("/api/auth/logout", requireAuth, async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    await sb.auth.signOut();
+    const body = RefreshSchema.safeParse(req.body);
+    if (body.success) await revokeSession(body.data.refreshToken, req.user!.id);
     res.json({ ok: true });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 });
 
 authRouter.get("/api/auth/me", requireAuth, async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const { data: profile, error } = await sb.from("profiles").select("*").eq("id", req.user!.id).maybeSingle();
-    if (error) throw new HttpError(500, error.message);
-    res.json({ user: req.user, profile });
-  } catch (err) {
-    next(err);
+    const result = await query(
+      "SELECT * FROM profiles WHERE id = $1",
+      [req.user!.id],
+    );
+    if (!result.rows[0]) throw new HttpError(404, "Profile not found.");
+    res.json({ user: req.user, profile: result.rows[0] });
+  } catch (error) {
+    next(error);
   }
 });
 
 authRouter.patch("/api/auth/me", requireAuth, async (req, res, next) => {
   try {
-    if (!supabaseConfigured) throw new HttpError(503, "Supabase is not configured.");
     const body = UpdateProfileSchema.parse(req.body);
-    const sb = getSupabaseForUser(req.user!.accessToken);
-    const patch: Record<string, unknown> = {};
-    if (body.fullName !== undefined) patch.full_name = body.fullName;
-    if (body.mobile !== undefined) patch.mobile = body.mobile;
-    if (body.avatarUrl !== undefined) patch.avatar_url = body.avatarUrl;
+    const values: Record<string, unknown> = {};
+    if (body.fullName !== undefined) values.full_name = body.fullName;
+    if (body.mobile !== undefined) values.mobile = body.mobile;
+    if (body.avatarUrl !== undefined) values.avatar_url = body.avatarUrl;
+    if (Object.keys(values).length === 0) throw new HttpError(400, "Provide at least one profile field to update.");
 
-    const { data, error } = await sb.from("profiles").update(patch).eq("id", req.user!.id).select("*").single();
-    if (error) throw new HttpError(400, error.message);
-    res.json({ profile: data });
-  } catch (err) {
-    next(err);
+    const entries = Object.entries(values);
+    const assignments = entries.map(([column], index) => `"${column}" = $${index + 1}`).join(", ");
+    const result = await query(
+      `UPDATE profiles SET ${assignments} WHERE id = $${entries.length + 1} RETURNING *`,
+      [...entries.map(([, value]) => value), req.user!.id],
+    );
+    if (!result.rows[0]) throw new HttpError(404, "Profile not found.");
+    res.json({ profile: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+authRouter.patch("/api/auth/password", requireAuth, async (req, res, next) => {
+  try {
+    const body = z.object({
+      currentPassword: z.string().min(1).max(200),
+      newPassword: z.string().min(8).max(200),
+    }).parse(req.body);
+    const account = await query<{ password_hash: string }>(
+      "SELECT password_hash FROM app_users WHERE id = $1",
+      [req.user!.id],
+    );
+    if (!account.rows[0] || !verifyPassword(body.currentPassword, account.rows[0].password_hash)) {
+      throw new HttpError(401, "Current password is incorrect.");
+    }
+    await query("UPDATE app_users SET password_hash = $1, updated_at = now() WHERE id = $2", [
+      hashPassword(body.newPassword),
+      req.user!.id,
+    ]);
+    await query("UPDATE refresh_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [
+      req.user!.id,
+    ]);
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
   }
 });

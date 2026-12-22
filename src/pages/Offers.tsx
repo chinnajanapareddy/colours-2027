@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import { FESTIVAL_DAYS, offerValidOn, offers } from "@/data";
 import { OfferCard } from "@/components/cards";
 import { Button, Chip, EmptyState, PageHeader, SampleNotice } from "@/components/ui/primitives";
@@ -10,12 +10,12 @@ export default function Offers() {
   const list = offers.filter((o) => (type === "all" || o.type === type) && (day === "all" || offerValidOn(o, day)));
 
   return (
-    <div className="min-h-screen bg-[#FFF6DE] text-[#241A16]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <PageHeader
         eyebrow="Hot Festival Deals"
         title={
           <>
-            COMBOS, SPECIALS &amp; <span className="text-[#F5B82E]">DEALS</span>
+            COMBOS, SPECIALS &amp; <span className="text-[var(--gold)]">DEALS</span>
           </>
         }
       >

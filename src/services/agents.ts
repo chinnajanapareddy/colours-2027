@@ -24,19 +24,73 @@ export interface AgentRequest {
   agent: AgentId;
   message: string;
   history: ChatTurn[];
+  conversationId?: string;
   context?: {
     budget?: number | null;
     diet?: "veg" | "nonveg" | "any";
     selectedStallId?: string | null;
     date?: string;
+    previousResultIds?: string[];
   };
 }
+
+export type AgentCard =
+  | {
+      type: "event";
+      id: string;
+      title: string;
+      section: "sports" | "culturals" | "creo" | "general";
+      description?: string;
+      date?: string;
+      startTime?: string;
+      endTime?: string;
+      timingConfirmed: boolean;
+      feeInfo?: string;
+      registrationDeadline?: string;
+      eligibility?: string;
+      venue: string;
+      image?: string;
+      mapLocationId?: string;
+    }
+  | {
+      type: "food";
+      id: string;
+      stallId: string;
+      stallName: string;
+      stallNumber: string;
+      dishName: string;
+      price: number;
+      diet: string;
+      category?: string;
+      offer?: { title: string; price: number };
+      mapUnavailableReason?: string;
+    }
+  | {
+      type: "location";
+      id: string;
+      name: string;
+      description?: string;
+      venue?: string;
+      mapLocationId?: string;
+      mapUnavailableReason?: string;
+    };
+
+export interface AgentAction {
+  type: "OPEN_MAP";
+  label: string;
+  locationId: string;
+}
+
 export interface AgentReply {
   reply: string;
+  type?: "general" | "events" | "food" | "location";
+  cards?: AgentCard[];
+  actions?: AgentAction[];
   /** Stall ids the agent wants highlighted / linked. */
   stallIds?: string[];
   /** Menu item ids the agent recommends. */
   dishIds?: string[];
+  conversationId?: string;
 }
 export interface DayPlanRequest {
   date: string;
@@ -60,8 +114,11 @@ export class AgentNotConnectedError extends Error {
   }
 }
 
-const BASE = (import.meta.env.VITE_COLOURS_AI_URL ?? "").replace(/\/+$/, "");
-export const aiConnected = BASE.length > 0;
+const BASE = (
+  import.meta.env.VITE_COLOURS_AI_URL?.trim() ||
+  (import.meta.env.DEV ? "http://localhost:4000" : "")
+).replace(/\/+$/, "");
+export const aiConnected = Boolean(BASE) || !import.meta.env.DEV;
 
 async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   if (!aiConnected) throw new AgentNotConnectedError();
@@ -76,8 +133,141 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
 }
 
 export const askAgent = (req: AgentRequest, signal?: AbortSignal) => post<AgentReply>(`/agents/${req.agent}`, req, signal);
+export interface AgentStreamHandlers {
+  onToken: (text: string) => void;
+  onDone: (reply: AgentReply) => void;
+  onError: (error: Error) => void;
+}
+
+export async function streamAgent(
+  req: AgentRequest,
+  handlers: AgentStreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (!aiConnected) throw new AgentNotConnectedError();
+  const res = await fetch(`${BASE}/agents/${req.agent}/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify(req),
+    signal,
+  });
+  if (!res.ok) {
+    let message = `The assistant returned an error (${res.status}).`;
+    try {
+      const body = await res.json() as { error?: string };
+      if (body.error) message = body.error;
+    } catch {}
+    throw new Error(message);
+  }
+  if (!res.body) throw new Error("Streaming is not supported by this connection.");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let done = false;
+
+  const consume = (block: string) => {
+    let event = "message";
+    let data = "";
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      if (line.startsWith("data:")) data += `${line.slice(5).trim()}\n`;
+    }
+    if (!data.trim()) return;
+    let payload: any = null;
+    try { payload = JSON.parse(data.trim()); } catch { return; }
+    if (event === "token" && typeof payload.text === "string") handlers.onToken(payload.text);
+    if (event === "done") {
+      done = true;
+      handlers.onDone(payload as AgentReply);
+    }
+    if (event === "error") handlers.onError(new Error(payload.error || "AI generation failed."));
+  };
+
+  try {
+    while (!done) {
+      const { value, done: readerDone } = await reader.read();
+      if (readerDone) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? "";
+      blocks.forEach(consume);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) consume(buffer);
+}
 export const requestDayPlan = (req: DayPlanRequest, signal?: AbortSignal) =>
   post<DayPlanReply>("/agents/dayplan/plan", req, signal);
+
+export interface DayPlanStreamHandlers {
+  onToken: (text: string) => void;
+  onDone: (reply: DayPlanReply) => void;
+  onError: (error: Error) => void;
+}
+
+export async function streamDayPlan(
+  req: DayPlanRequest,
+  handlers: DayPlanStreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (!aiConnected) throw new AgentNotConnectedError();
+  const res = await fetch(`${BASE}/agents/dayplan/plan/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify(req),
+    signal,
+  });
+  if (!res.ok) {
+    let message = `The assistant returned an error (${res.status}).`;
+    try {
+      const body = await res.json() as { error?: string };
+      if (body.error) message = body.error;
+    } catch {}
+    throw new Error(message);
+  }
+  if (!res.body) throw new Error("Streaming is not supported by this connection.");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let done = false;
+
+  const consume = (block: string) => {
+    let event = "message";
+    let data = "";
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      if (line.startsWith("data:")) data += `${line.slice(5).trim()}\n`;
+    }
+    if (!data.trim()) return;
+    let payload: any = null;
+    try { payload = JSON.parse(data.trim()); } catch { return; }
+    if (event === "token" && typeof payload.text === "string") handlers.onToken(payload.text);
+    if (event === "done") {
+      done = true;
+      handlers.onDone(payload as DayPlanReply);
+    }
+    if (event === "error") handlers.onError(new Error(payload.error || "Day Plan generation failed."));
+  };
+
+  try {
+    while (!done) {
+      const { value, done: readerDone } = await reader.read();
+      if (readerDone) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? "";
+      blocks.forEach(consume);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) consume(buffer);
+}
 
 /** Vendor registration integration point (frontend only — no endpoint is assumed). */
 export interface VendorApplication {

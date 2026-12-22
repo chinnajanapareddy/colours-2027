@@ -8,6 +8,7 @@ declare module "*.png" {
 }
 
 interface ImportMetaEnv {
+  readonly DEV: boolean;
   /** Optional base URL of the COLOURS multi-agent AI backend. Read-only; configured outside the frontend. */
   readonly VITE_COLOURS_AI_URL?: string;
   /** Optional public Mapbox GL JS access token for GeoMap mode. */

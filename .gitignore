@@ -12,13 +12,10 @@ node_modules/
 manager-portal/node_modules/
 server/node_modules/
 
-# Build & Vercel outputs
+# Build outputs
 dist/
 manager-portal/dist/
 server/dist/
-.vercel/
-manager-portal/.vercel/
-server/.vercel/
 
 # Logs & OS files
 *.log

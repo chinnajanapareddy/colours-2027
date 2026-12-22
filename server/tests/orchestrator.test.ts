@@ -4,29 +4,8 @@ import { AIProviderRegistry } from "../src/ai/registry.js";
 import { loadEnv } from "../src/config/env.js";
 
 describe("AIOrchestrator", () => {
-  it("runs chat/recommend/map agents and filters out hallucinated stall IDs", async () => {
+  it("returns structured database-grounded food results without an AI provider", async () => {
     const registry = new AIProviderRegistry(loadEnv({ NODE_ENV: "test" }));
-    registry.registerProvider(
-      {
-        id: "mock-llm",
-        name: "Mock LLM",
-        protocol: "openai-compatible",
-        envKey: "GEMINI_API_KEY",
-        baseUrl: "https://example.invalid",
-        defaultModel: "mock-flash",
-        capabilities: ["chat", "reasoning", "structured_json", "fast"],
-        priority: 1,
-      },
-      ["test-key"],
-      async () => ({
-        text: JSON.stringify({
-          reply: "Try Kulhad Masala Chai at Chai Adda!",
-          stallIds: ["chai-adda", "nonexistent-stall"],
-          dishIds: ["chai-adda-1", "fake-dish"],
-        }),
-      }),
-    );
-
     const orchestrator = new AIOrchestrator(registry);
     const out = await orchestrator.runAgent({
       agent: "recommend",
@@ -35,10 +14,14 @@ describe("AIOrchestrator", () => {
       context: { budget: 50, diet: "veg" },
     });
 
+    expect(out.type).toBe("food");
     expect(out.reply).toContain("Chai Adda");
+    expect(out.cards).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "food", id: "chai-adda-1", price: 30 }),
+    ]));
     expect(out.stallIds).toEqual(["chai-adda"]);
-    expect(out.dishIds).toEqual(["chai-adda-1"]);
-    expect(out.meta?.providerId).toBe("mock-llm");
+    expect(out.dishIds).toContain("chai-adda-1");
+    expect(out.meta?.providerId).toBe("festival-tools");
   });
 
   it("builds a validated DayPlanReply from structured JSON", async () => {
@@ -74,6 +57,13 @@ describe("AIOrchestrator", () => {
               stallId: "hallucinated-stall",
               durationMin: 30,
             },
+            {
+              time: "17:15",
+              activity: "Overlapping stop",
+              stallId: "momo-mandala",
+              dishName: "Steamed Veg Momos",
+              durationMin: 30,
+            },
           ],
         }),
       }),
@@ -91,7 +81,7 @@ describe("AIOrchestrator", () => {
       activityPreferences: ["offers"],
     });
 
-    expect(plan.summary).toBe("Evening food crawl");
+    expect(plan.summary).toContain("confirmed festival records");
     expect(plan.items).toHaveLength(1);
     expect(plan.items[0].stallId).toBe("momo-mandala");
     expect(plan.items[0].offerId).toBe("momo-bogo");

@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { FESTIVAL_DAYS, categories } from "@/data";
 import { buildDraft, type DraftOptions } from "@/lib/dayplan";
 import { planStore, usePlan, type Plan } from "@/lib/plan";
@@ -125,7 +125,7 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
       aria-label="Day plan preferences"
     >
       <div>
-        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#241A16]" id="dp-date">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text)]" id="dp-date">
           Festival date
         </p>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="dp-date">
@@ -138,8 +138,8 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
               onClick={() => setDate(d.iso)}
               className={`tap rounded-2xl border px-2 py-2.5 text-center transition-colors ${
                 date === d.iso
-                  ? "border-[#D94332] bg-[#D94332] text-white"
-                  : "border-[#241A16]/12 bg-[#FFF6DE] text-[#241A16] hover:border-[#F28C28]"
+                  ? "border-[#D94332] bg-[var(--primary)] text-white"
+                  : "border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--primary)]"
               }`}
             >
               <span className="block text-[0.62rem] font-bold uppercase tracking-wider opacity-75">Day {d.day}</span>
@@ -163,13 +163,13 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
           <input id="dp-budget" inputMode="numeric" pattern="[0-9]*" value={budget} onChange={(e) => setBudget(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="e.g. 300" className={inputCls} />
         </Field>
         <div>
-          <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#241A16]" id="dp-group">Group</p>
-          <div className="flex min-h-11 items-center gap-1 rounded-xl border border-[#241A16]/15 bg-white px-1" role="group" aria-labelledby="dp-group">
-            <button type="button" aria-label="Decrease group size" onClick={() => setGroup((g) => Math.max(1, g - 1))} className="tap grid size-9 place-items-center rounded-lg hover:bg-[#FFF6DE]">
+          <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text)]" id="dp-group">Group</p>
+          <div className="flex min-h-11 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-1" role="group" aria-labelledby="dp-group">
+            <button type="button" aria-label="Decrease group size" onClick={() => setGroup((g) => Math.max(1, g - 1))} className="tap grid size-9 place-items-center rounded-lg hover:bg-[var(--bg)]">
               <Icon name="minus" size={15} stroke={2.5} />
             </button>
-            <span className="w-7 text-center font-display text-lg text-[#9E2424]" aria-live="polite">{group}</span>
-            <button type="button" aria-label="Increase group size" onClick={() => setGroup((g) => Math.min(20, g + 1))} className="tap grid size-9 place-items-center rounded-lg hover:bg-[#FFF6DE]">
+            <span className="w-7 text-center font-display text-lg text-[var(--primary)]" aria-live="polite">{group}</span>
+            <button type="button" aria-label="Increase group size" onClick={() => setGroup((g) => Math.min(20, g + 1))} className="tap grid size-9 place-items-center rounded-lg hover:bg-[var(--bg)]">
               <Icon name="plus" size={15} stroke={2.5} />
             </button>
           </div>
@@ -177,7 +177,7 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
       </div>
 
       <div>
-        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#241A16]">Diet</p>
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text)]">Diet</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Diet">
           {([["any", "Anything"], ["veg", "Veg only"], ["nonveg", "Non-veg"], ["egg", "Egg"]] as const).map(([id, label]) => (
             <Chip key={id} active={diet === id} tone={id === "nonveg" ? "tomato" : "mustard"} onClick={() => setDiet(id)}>
@@ -188,7 +188,7 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
       </div>
 
       <div>
-        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#241A16]">Food preferences</p>
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text)]">Food preferences</p>
         <div className="flex flex-wrap gap-2">
           {categories.map((c) => (
             <Chip key={c.id} active={foods.includes(c.id)} tone="orange" onClick={() => toggle(foods, setFoods, c.id)}>
@@ -199,7 +199,7 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
       </div>
 
       <div>
-        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#241A16]">Activity preferences</p>
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text)]">Activity preferences</p>
         <div className="flex flex-wrap gap-2">
           {ACTIVITY_PREFS.map((a) => (
             <Chip key={a.id} active={acts.includes(a.id)} tone="crimson" onClick={() => toggle(acts, setActs, a.id)}>
@@ -210,13 +210,13 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
       </div>
 
       {status.kind === "error" && (
-        <p role="alert" className="rounded-xl border border-[#D94332]/40 bg-[#D94332]/10 p-3 text-sm font-semibold text-[#9E2424]">
+        <p role="alert" className="rounded-xl border border-[#D94332]/40 bg-[var(--primary)]/10 p-3 text-sm font-semibold text-[var(--primary)]">
           {status.message}
         </p>
       )}
       {status.kind === "info" && (
-        <p role="status" className="flex gap-2 rounded-xl border border-[#F28C28]/30 bg-[#FFF6DE] p-3 text-sm text-[#241A16]">
-          <Icon name="info" size={17} className="mt-0.5 shrink-0 text-[#F28C28]" /> {status.message}
+        <p role="status" className="flex gap-2 rounded-xl border border-[var(--primary)]/30 bg-[var(--bg)] p-3 text-sm text-[var(--text)]">
+          <Icon name="info" size={17} className="mt-0.5 shrink-0 text-[var(--orange)]" /> {status.message}
         </p>
       )}
 
@@ -224,14 +224,14 @@ export function DayPlanner({ onDone }: { onDone?: () => void }) {
         <Button type="button" tone="crimson" size="lg" block icon="sparkle" onClick={askAgent} disabled={status.kind === "loading"}>
           {status.kind === "loading" ? "Asking the agent…" : "Ask Day Plan Agent"}
         </Button>
-        <p className="flex items-center gap-2 text-xs text-[#78665A]">
-          <span className={`size-2 rounded-full ${aiConnected ? "bg-[#F5B82E]" : "bg-[#F28C28]"}`} />
+        <p className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+          <span className={`size-2 rounded-full ${aiConnected ? "bg-[var(--gold)]" : "bg-[#F28C28]"}`} />
           {aiConnected ? "Agent backend connected" : "Agent backend not connected yet"}
         </p>
         <Button type="submit" tone="mustard" size="lg" block icon="list">
           Build a starter draft
         </Button>
-        <p className="text-xs text-[#78665A]">
+        <p className="text-xs text-[var(--text-muted)]">
           The starter draft sorts verified festival menus by your arrival window, budget and dietary preferences.
         </p>
       </div>
