@@ -17,6 +17,10 @@ dist/
 manager-portal/dist/
 server/dist/
 
+# Database backups
+*.dump
+backups/
+
 # Logs & OS files
 *.log
 npm-debug.log*

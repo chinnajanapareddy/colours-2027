@@ -136,9 +136,10 @@ authRouter.post("/api/auth/login", loginLimiter, async (req, res, next) => {
       res.status(403).json({ error: "Account is suspended. Contact an administrator." });
       return;
     }
+    const { password_hash: _passwordHash, ...profile } = account;
     res.json({
       user: { id: account.id, email: account.email },
-      profile: account,
+      profile,
       session: await createSession(account.id, false),
     });
   } catch (error) {

@@ -147,6 +147,14 @@ const handleUploadChunk: express.RequestHandler = async (req, res, next) => {
     await stat(metaPath).catch(() => {
       throw new HttpError(404, "Upload session not found.");
     });
+    if (env.STORY_MAX_UPLOAD_MB) {
+      const received = (await stat(partPath)).size + req.body.length;
+      if (received > env.STORY_MAX_UPLOAD_MB * 1024 * 1024) {
+        await rm(partPath, { force: true });
+        await rm(metaPath, { force: true });
+        throw new HttpError(413, `Photo must be ${env.STORY_MAX_UPLOAD_MB} MB or smaller.`);
+      }
+    }
     await appendFile(partPath, req.body);
     const info = await stat(partPath);
     res.json({ ok: true, receivedBytes: info.size });
@@ -244,7 +252,7 @@ storiesRouter.get("/api/stories", requireAuth, async (req, res, next) => {
       stories: result.rows.map((row) => ({
         id: row.id,
         userId: row.user_id ?? undefined,
-        mine: row.user_id === req.user!.id || req.user!.role === "admin",
+        mine: row.user_id === req.user!.id || req.user!.otpAuthenticated,
         name: row.name,
         text: row.text,
         strand: row.strand,
@@ -467,7 +475,7 @@ storiesRouter.delete("/api/stories/:id", requireAuth, async (req, res, next) => 
       res.json({ ok: true });
       return;
     }
-    if (row.user_id && row.user_id !== req.user!.id && req.user!.role !== "admin") {
+    if (row.user_id && row.user_id !== req.user!.id && !req.user!.otpAuthenticated) {
       throw new HttpError(403, "You can only delete your own story.");
     }
     await query("DELETE FROM stories WHERE id = $1", [req.params.id]);

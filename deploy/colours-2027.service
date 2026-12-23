@@ -7,15 +7,20 @@ Requires=postgresql.service
 Type=simple
 User=colours
 Group=colours
-WorkingDirectory=/opt/colours-2027/server
+WorkingDirectory=/opt/colours-2027/current/server
+Environment=NODE_ENV=production
 EnvironmentFile=/etc/colours-2027/server.env
-ExecStart=/usr/bin/node /opt/colours-2027/server/dist/index.js
+ExecStart=/usr/bin/node dist/index.js
 Restart=on-failure
 RestartSec=5
+UMask=0027
 NoNewPrivileges=true
 PrivateTmp=true
+PrivateDevices=true
 ProtectSystem=strict
 ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
 ReadWritePaths=/var/lib/colours-2027/uploads
 
 [Install]

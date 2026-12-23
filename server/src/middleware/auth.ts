@@ -102,6 +102,11 @@ export function requireRole(...roles: UserRole[]) {
       res.status(403).json({ error: `Forbidden: requires role ${roles.join(" or ")}.` });
       return;
     }
+    // Password-only and Google sign-ins also reach admin accounts; admin powers need the authenticator code.
+    if (req.user.role === "admin" && !req.user.otpAuthenticated) {
+      res.status(403).json({ error: "Administrator access is not available for this account." });
+      return;
+    }
     next();
   };
 }

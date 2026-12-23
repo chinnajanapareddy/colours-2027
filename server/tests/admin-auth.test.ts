@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "../src/auth/credentials.js";
 import { createTotpSecret, decryptTotpSecret, encryptTotpSecret, verifyTotp } from "../src/auth/totp.js";
 import { createAccessToken, verifyAccessToken } from "../src/auth/tokens.js";
-import { requireAdmin, type AuthenticatedUser } from "../src/middleware/auth.js";
+import { requireAdmin, requireRole, type AuthenticatedUser } from "../src/middleware/auth.js";
 
 const adminUser: AuthenticatedUser = {
   id: "admin-user",
@@ -77,5 +77,28 @@ describe("admin API authorization", () => {
     const response = await request(createProtectedApp(adminUser)).get("/api/admin/protected");
     expect(response.status).toBe(200);
     expect(response.body.ok).toBe(true);
+  });
+});
+
+describe("admin accounts on manager routes", () => {
+  function managerApp(user: AuthenticatedUser) {
+    const app = express();
+    app.use((req, _res, next) => {
+      req.user = user;
+      next();
+    });
+    app.get("/api/manager/protected", requireRole("manager", "admin"), (_req, res) => res.json({ ok: true }));
+    return app;
+  }
+
+  it("rejects an admin session that skipped the authenticator code", async () => {
+    const response = await request(managerApp({ ...adminUser, otpAuthenticated: false })).get("/api/manager/protected");
+    expect(response.status).toBe(403);
+  });
+
+  it("still allows verified admins and managers", async () => {
+    expect((await request(managerApp(adminUser)).get("/api/manager/protected")).status).toBe(200);
+    const manager: AuthenticatedUser = { ...adminUser, role: "manager", otpAuthenticated: false };
+    expect((await request(managerApp(manager)).get("/api/manager/protected")).status).toBe(200);
   });
 });
