@@ -325,13 +325,14 @@ authRouter.post("/api/auth/google", loginLimiter, async (req, res, next) => {
       id: string;
       email: string;
       firebase_uid: string | null;
+      email_confirmed_at: string | null;
       full_name: string;
       role: "user" | "manager" | "admin";
       status: "active" | "suspended";
       mobile: string | null;
       avatar_url: string | null;
     }>(
-      `SELECT u.id, u.email, u.firebase_uid, p.full_name, p.role, p.status, p.mobile, p.avatar_url
+      `SELECT u.id, u.email, u.firebase_uid, u.email_confirmed_at, p.full_name, p.role, p.status, p.mobile, p.avatar_url
        FROM app_users u
        JOIN profiles p ON p.id = u.id
        WHERE u.firebase_uid = $1 OR lower(u.email) = lower($2)
@@ -366,12 +367,29 @@ authRouter.post("/api/auth/google", loginLimiter, async (req, res, next) => {
       }
 
       if (!profile.firebase_uid) {
-        await client.query(
-          `UPDATE app_users
-           SET firebase_uid = $1, email_confirmed_at = COALESCE(email_confirmed_at, now())
-           WHERE id = $2`,
-          [verified.uid, profile.id],
-        );
+        if (profile.role === "user" && !profile.email_confirmed_at) {
+          // Clear any unverified pre-registration password and revoke its sessions before linking Google.
+          const rotatedSecret = crypto.randomBytes(32).toString("hex");
+          await client.query(
+            `UPDATE app_users
+             SET firebase_uid = $1, email_confirmed_at = now(), password_hash = $2
+             WHERE id = $3`,
+            [verified.uid, hashPassword(rotatedSecret), profile.id],
+          );
+          await client.query(
+            `UPDATE refresh_sessions
+             SET revoked_at = now()
+             WHERE user_id = $1 AND revoked_at IS NULL`,
+            [profile.id],
+          );
+        } else {
+          await client.query(
+            `UPDATE app_users
+             SET firebase_uid = $1, email_confirmed_at = COALESCE(email_confirmed_at, now())
+             WHERE id = $2`,
+            [verified.uid, profile.id],
+          );
+        }
       }
 
       if (verified.picture && !profile.avatar_url) {
@@ -414,7 +432,7 @@ authRouter.post("/api/auth/google", loginLimiter, async (req, res, next) => {
          RETURNING id, email, full_name, role, status, mobile, avatar_url`,
         [newUser.id, newUser.email, displayName, verified.picture],
       );
-      profile = { ...insertedProfile.rows[0], firebase_uid: verified.uid };
+      profile = { ...insertedProfile.rows[0], firebase_uid: verified.uid, email_confirmed_at: new Date().toISOString() };
     }
 
     await client.query("COMMIT");

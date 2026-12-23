@@ -215,4 +215,49 @@ describe("POST /api/auth/google", () => {
     const claims = verifyAccessToken(res.body.session.access_token);
     expect(claims?.adminTotpVerified).toBe(false);
   });
+
+  it("rotates password and revokes sessions when linking Google to an unverified visitor account", async () => {
+    mockVerifyFirebaseGoogleToken.mockResolvedValueOnce({
+      uid: "fb-uid-victim-1",
+      email: "victim@gmail.com",
+      name: "Victim User",
+      picture: null,
+    });
+
+    const queries: string[] = [];
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        queries.push(sql);
+        if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
+        if (sql.includes("FROM app_users u")) {
+          return {
+            rows: [
+              {
+                id: "66666666-6666-4666-8666-666666666666",
+                email: "victim@gmail.com",
+                firebase_uid: null,
+                email_confirmed_at: null,
+                full_name: "Pre-registered",
+                role: "user",
+                status: "active",
+                mobile: "+919876543210",
+                avatar_url: null,
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      }),
+      release: vi.fn(),
+    };
+    mockConnect.mockResolvedValueOnce(client);
+
+    const res = await request(app)
+      .post("/api/auth/google")
+      .send({ idToken: "valid-google-id-token-0123456789", portal: "public" });
+
+    expect(res.status).toBe(200);
+    expect(queries.some((q) => q.includes("password_hash ="))).toBe(true);
+    expect(queries.some((q) => q.includes("UPDATE refresh_sessions"))).toBe(true);
+  });
 });
