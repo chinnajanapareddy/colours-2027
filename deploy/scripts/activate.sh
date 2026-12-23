@@ -22,7 +22,7 @@ switch_to() {
 }
 healthy() {
   for _ in $(seq 1 30); do
-    curl -fsS -m 3 -o /dev/null "$CHECK_URL" && return 0
+    curl -fs -m 3 -o /dev/null "$CHECK_URL" && return 0
     sleep 1
   done
   return 1
