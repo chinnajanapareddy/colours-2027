@@ -5,6 +5,7 @@ set -euo pipefail
 [ "${2:-}" = "--yes" ] || { echo "Usage: restore.sh <backup-dir> --yes (overwrites the database and uploads)" >&2; exit 1; }
 SRC="$(cd "$1" && pwd)"
 . "$(dirname "$0")/db-env.sh"
+cd / # the caller's directory may not be readable by this user
 : "${MEDIA_DIR:?MEDIA_DIR not set}"
 
 (cd "$SRC" && sha256sum --check SHA256SUMS)

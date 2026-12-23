@@ -58,7 +58,7 @@ sudo adduser --system --group --home /var/lib/colours-2027 --shell /usr/sbin/nol
 sudo install -d -o "$USER" -g "$USER" -m 0755 /opt/colours-2027 /opt/colours-2027/releases
 sudo install -d -o colours -g colours -m 0755 /var/lib/colours-2027
 sudo install -d -o colours -g colours -m 0750 /var/lib/colours-2027/uploads /var/backups/colours-2027
-sudo install -d -o root -g colours -m 0750 /etc/colours-2027
+sudo install -d -o root -g colours -m 0751 /etc/colours-2027   # 0751: the build can read build.env, not server.env
 
 DB_PASSWORD=$(openssl rand -hex 24); echo "Database password: $DB_PASSWORD"
 sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL

@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 . "$(dirname "$0")/db-env.sh"
+cd / # the caller's directory may not be readable by this user
 
 ROOT="${BACKUP_DIR:-/var/backups/colours-2027}"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
