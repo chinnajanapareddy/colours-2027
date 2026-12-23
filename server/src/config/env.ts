@@ -40,6 +40,11 @@ const EnvSchema = z.object({
   ADMIN_INITIAL_PASSWORD: z.string().default(""),
   ADMIN_INITIAL_NAME: z.string().default("Festival Administrator"),
 
+  FIREBASE_PROJECT_ID: z.string().default("colours-a7dce"),
+  FIREBASE_CLIENT_EMAIL: z.string().optional(),
+  FIREBASE_PRIVATE_KEY: z.string().optional(),
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+
   AI_DEFAULT_TIMEOUT_MS: z.coerce.number().int().positive().default(25000),
   AI_MAX_TOTAL_TIME_MS: z.coerce.number().int().positive().default(50000),
   AI_COOLDOWN_MS: z.coerce.number().int().nonnegative().default(60000),

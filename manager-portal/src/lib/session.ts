@@ -1,3 +1,5 @@
+import { signOutFirebase } from "./firebase";
+
 const ACCESS_TOKEN_KEY = "colours_manager_access";
 const REFRESH_TOKEN_KEY = "colours_manager_refresh";
 
@@ -58,6 +60,24 @@ export async function managerSignIn(email: string, password: string): Promise<vo
   saveSession(result.session);
 }
 
+export async function managerSignInWithGoogleToken(idToken: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken, portal: "manager" }),
+  });
+  const result = await response.json() as SessionResponse;
+  if (!response.ok) {
+    await signOutFirebase();
+    throw new Error(result.error ?? "Unable to sign in with Google.");
+  }
+  if (result.profile?.role !== "manager") {
+    await signOutFirebase();
+    throw new Error("Access denied: this portal is exclusively for assigned Stall Managers.");
+  }
+  saveSession(result.session);
+}
+
 export async function managerSignOut(): Promise<void> {
   const accessToken = getAccessToken();
   const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
@@ -74,6 +94,7 @@ export async function managerSignOut(): Promise<void> {
       if (!response.ok) throw new Error("Unable to end the current session.");
     }
   } finally {
+    await signOutFirebase();
     clearSession();
   }
 }

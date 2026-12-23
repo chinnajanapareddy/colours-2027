@@ -654,3 +654,91 @@ adminRouter.post("/api/admin/upload-image", async (req, res, next) => {
     next(error);
   }
 });
+
+adminRouter.put("/api/admin/contest/config", async (req, res, next) => {
+  try {
+    const body = z.object({
+      title: z.string().trim().min(2).max(120).optional(),
+      prize1: z.string().trim().min(1).max(120),
+      prize2: z.string().trim().min(1).max(120),
+      prize3: z.string().trim().min(1).max(120),
+      rules: z.string().trim().min(5).max(800).optional(),
+      active: z.boolean().optional(),
+    }).parse(req.body);
+    const { rows } = await query(
+      `INSERT INTO photo_contest_config (id, title, prize_1, prize_2, prize_3, rules, active, updated_at)
+       VALUES ('default', COALESCE($1, 'Daily Photo Contest'), $2, $3, $4, COALESCE($5, 'One contest per calendar day (12:00 AM – 11:59 PM IST). One like per verified user per photo. All entries undergo suspicious-activity review before winners are finalized.'), COALESCE($6, true), now())
+       ON CONFLICT (id) DO UPDATE SET
+         title = COALESCE($1, photo_contest_config.title),
+         prize_1 = EXCLUDED.prize_1,
+         prize_2 = EXCLUDED.prize_2,
+         prize_3 = EXCLUDED.prize_3,
+         rules = COALESCE($5, photo_contest_config.rules),
+         active = COALESCE($6, photo_contest_config.active),
+         updated_at = now()
+       RETURNING *`,
+      [body.title ?? null, body.prize1, body.prize2, body.prize3, body.rules ?? null, body.active ?? null],
+    );
+    res.json({ config: rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminRouter.post("/api/admin/contest/finalize", async (req, res, next) => {
+  try {
+    const body = z.object({
+      contestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      storyIds: z.array(z.string().min(1)).max(3).optional(),
+    }).parse(req.body);
+    const contestDate =
+      body.contestDate ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
+    const cfgRes = await query<{ prize_1: string; prize_2: string; prize_3: string }>(
+      "SELECT prize_1, prize_2, prize_3 FROM photo_contest_config WHERE id = 'default'",
+    );
+    const prizes = [
+      cfgRes.rows[0]?.prize_1 ?? "Admin configured",
+      cfgRes.rows[0]?.prize_2 ?? "Admin configured",
+      cfgRes.rows[0]?.prize_3 ?? "Admin configured",
+    ];
+
+    const entriesRes = body.storyIds?.length
+      ? await query<{ id: string; user_id: string | null; name: string; image_url: string | null; text: string; loves: number }>(
+          `SELECT id, user_id, name, image_url, text, loves
+           FROM stories WHERE id = ANY($1::text[])`,
+          [body.storyIds],
+        )
+      : await query<{ id: string; user_id: string | null; name: string; image_url: string | null; text: string; loves: number }>(
+          `SELECT id, user_id, name, image_url, text, loves
+           FROM stories
+           WHERE image_url IS NOT NULL AND (created_at AT TIME ZONE 'Asia/Kolkata')::date = $1::date
+           ORDER BY loves DESC, views DESC, created_at ASC
+           LIMIT 3`,
+          [contestDate],
+        );
+
+    const ordered = body.storyIds?.length
+      ? body.storyIds.map((id) => entriesRes.rows.find((r) => r.id === id)).filter((x): x is NonNullable<typeof x> => Boolean(x))
+      : entriesRes.rows;
+
+    await query("DELETE FROM photo_contest_winners WHERE contest_date = $1::date", [contestDate]);
+    for (let i = 0; i < ordered.length; i++) {
+      const entry = ordered[i];
+      await query(
+        `INSERT INTO photo_contest_winners (contest_date, rank, story_id, user_id, author_name, image_url, caption, loves, prize, verified_by, verified_at)
+         VALUES ($1::date, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())`,
+        [contestDate, i + 1, entry.id, entry.user_id, entry.name, entry.image_url, entry.text, entry.loves, prizes[i], req.user!.id],
+      );
+    }
+
+    const { rows } = await query(
+      `SELECT to_char(contest_date, 'YYYY-MM-DD') AS contest_date, rank, story_id, author_name, image_url, caption, loves, prize, verified_at
+       FROM photo_contest_winners WHERE contest_date = $1::date ORDER BY rank ASC`,
+      [contestDate],
+    );
+    res.json({ ok: true, contestDate, winners: rows });
+  } catch (error) {
+    next(error);
+  }
+});

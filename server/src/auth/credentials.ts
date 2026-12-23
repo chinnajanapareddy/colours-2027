@@ -7,6 +7,23 @@ export function hashPassword(password: string): string {
   return `scrypt$${salt.toString("hex")}$${derived.toString("hex")}`;
 }
 
+export function hashBcryptPassword(password: string): string {
+  return bcrypt.hashSync(password, 12);
+}
+
+export function normalizeIndianMobile(input: string): { e164: string; digits10: string } | null {
+  let digits = input.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = digits.slice(1);
+  } else if (digits.length === 12 && digits.startsWith("91")) {
+    digits = digits.slice(2);
+  }
+  if (!/^[6-9]\d{9}$/.test(digits)) {
+    return null;
+  }
+  return { e164: `+91${digits}`, digits10: digits };
+}
+
 export function verifyPassword(password: string, stored: string): boolean {
   if (stored.startsWith("$2a$") || stored.startsWith("$2b$") || stored.startsWith("$2y$")) {
     return bcrypt.compareSync(password, stored);

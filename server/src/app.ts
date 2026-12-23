@@ -14,6 +14,7 @@ import { festivalRouter } from "./routes/festival.js";
 import { healthRouter } from "./routes/health.js";
 import { userRouter } from "./routes/user.js";
 import { managersRouter } from "./routes/managers.js";
+import { storiesRouter } from "./routes/stories.js";
 
 export function createApp() {
   const app = express();
@@ -66,6 +67,7 @@ export function createApp() {
   app.use(authRouter);
   app.use(festivalRouter);
   app.use(managersRouter);
+  app.use(storiesRouter);
   app.use(adminAuthRouter);
   app.use(adminRouter);
   app.use(userRouter);

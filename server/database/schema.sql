@@ -17,10 +17,13 @@ CREATE TABLE IF NOT EXISTS app_users (
   phone_confirmed_at timestamptz,
   totp_secret text,
   totp_enabled boolean NOT NULL DEFAULT false,
+  firebase_uid text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS app_users_email_lower_uq ON app_users (lower(email));
+CREATE UNIQUE INDEX IF NOT EXISTS app_users_firebase_uid_uq ON app_users (firebase_uid) WHERE firebase_uid IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS app_users_phone_digits_uq ON app_users (right(regexp_replace(phone, '\D', '', 'g'), 10)) WHERE phone IS NOT NULL AND length(regexp_replace(phone, '\D', '', 'g')) >= 10;
 CREATE TABLE IF NOT EXISTS profiles (
   id uuid PRIMARY KEY REFERENCES app_users(id) ON DELETE CASCADE,
   email text NOT NULL,
