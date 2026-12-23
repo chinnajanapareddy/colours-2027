@@ -2,19 +2,40 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { orchestrator } from "../ai/orchestrator.js";
+import { env } from "../config/env.js";
 import { query } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 
 export const agentsRouter = Router();
 
-const aiLimiter = rateLimit({
+const aiBurstLimiter = rateLimit({
   windowMs: 60_000,
-  limit: 20,
+  limit: env.AI_RATE_LIMIT_PER_MINUTE,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: { error: "AI request limit reached. Please try again shortly." },
 });
+
+const aiDailyLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: env.AI_DAILY_LIMIT,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Daily AI usage limit reached for today. Please try again tomorrow." },
+});
+
+const aiGlobalDailyLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: env.AI_GLOBAL_DAILY_LIMIT,
+  keyGenerator: () => "global",
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Festival AI service has reached today's global capacity. Please try again tomorrow." },
+});
+
+agentsRouter.use("/agents", aiDailyLimiter, aiGlobalDailyLimiter);
+const aiLimiter = aiBurstLimiter;
 
 const AgentReqSchema = z.object({
   agent: z.enum(["chat", "recommend", "map", "dayplan"]).optional(),

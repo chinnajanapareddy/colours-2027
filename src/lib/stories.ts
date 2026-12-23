@@ -236,7 +236,7 @@ export async function fetchStories(): Promise<Story[]> {
       mine: Boolean(s.mine) || mineIds.includes(s.id),
       loved: typeof s.loved === "boolean" ? s.loved : lovedIds.includes(s.id),
     }));
-  return [...remote, ...seedStories(now)].sort((a, b) => b.at - a.at);
+  return remote.sort((a, b) => b.at - a.at);
 }
 
 export async function createRemoteStory(input: {

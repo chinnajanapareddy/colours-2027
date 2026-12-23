@@ -6,8 +6,10 @@ import { z } from "zod";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load server/.env if present (never throws if absent; relies on process.env in prod)
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+// Load server/.env if present in non-test environments (never throws if absent; relies on process.env in prod)
+if (process.env.NODE_ENV !== "test") {
+  dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+}
 
 const CustomProviderSchema = z.object({
   id: z.string().min(1),
@@ -52,6 +54,9 @@ const EnvSchema = z.object({
   AI_DEFAULT_TIMEOUT_MS: z.coerce.number().int().positive().default(25000),
   AI_MAX_TOTAL_TIME_MS: z.coerce.number().int().positive().default(50000),
   AI_COOLDOWN_MS: z.coerce.number().int().nonnegative().default(60000),
+  AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(20),
+  AI_DAILY_LIMIT: z.coerce.number().int().positive().default(150),
+  AI_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().default(2000),
 
   // Flagship & General LLMs
   GEMINI_API_KEY: z.string().optional(),
