@@ -1,141 +1,87 @@
-import { Component, useEffect, useSyncExternalStore, type ReactNode } from "react";
-import { getFestivalDataVersion, subscribeFestivalData, syncFestivalFromBackend } from "@/data";
-import { Layout } from "@/components/layout/Layout";
-import { ThemeProvider } from "@/lib/theme";
-import { ErrorState, EmptyState, Button } from "@/components/ui/primitives";
-import { matchPath, useLocation } from "@/lib/router";
-import About from "@/pages/About";
-import AIPage from "@/pages/AIPage";
-import Categories from "@/pages/Categories";
-import Contact from "@/pages/Contact";
-import { EventDetailsPage, EventsPage, SearchPage } from "@/pages/Discovery";
-import { AdminDashboard, VendorDashboard } from "@/pages/Dashboards";
-import Explore from "@/pages/Explore";
-import FoodStalls from "@/pages/FoodStalls";
-import GameStalls from "@/pages/GameStalls";
-import { CreoPage, CulturalsPage, SportsPage } from "@/pages/EventsSection";
-import Home from "@/pages/Home";
-import MapPage from "@/pages/ArenaMapPage";
-import Offers from "@/pages/Offers";
+import { Footer } from "@/components/Footer";
+import { Games } from "@/components/games/Games";
+import { Intro } from "@/components/Intro";
+import { Dock, Nav, Toast } from "@/components/Nav";
+import { Stories } from "@/components/Stories";
+import { EmptyBlock } from "@/components/StatusViews";
+import { AppProvider } from "@/lib/appContext";
+import { FestivalProvider } from "@/lib/festival";
+import { Link, matchPath, useLocation } from "@/lib/router";
+import AskPage from "@/pages/AskPage";
+import { LoginPage, ProfilePage } from "@/pages/AuthPages";
+import { EventDetailsPage, EventsPage } from "@/pages/EventsPage";
+import { FoodDetailsPage, FoodPage, StallDetailsPage } from "@/pages/FoodPage";
+import HomePage from "@/pages/HomePage";
+import MapPage from "@/pages/MapPage";
+import OffersPage from "@/pages/OffersPage";
 import PlanPage from "@/pages/PlanPage";
-import ProfilePage from "@/pages/ProfilePage";
-import FavoritesPage from "@/pages/FavoritesPage";
-import MorePage from "@/pages/MorePage";
-import Register from "@/pages/Register";
-import StallProfile from "@/pages/StallProfile";
-import Welcome from "@/pages/Welcome";
-
-function NotFound() {
-  return (
-    <div className="wrap py-20">
-      <EmptyState icon="compass" title="Page not found" body="That page isn’t on the ground map." action={<Button to="/" tone="ink">Back home</Button>} />
-    </div>
-  );
-}
 
 function Routes() {
   const { path } = useLocation();
-  const event = matchPath("/events/:id", path);
-  if (event) return <EventDetailsPage id={event.id} />;
-  const stall = matchPath("/stalls/:id", path);
-  if (stall) return <StallProfile key={stall.id} id={stall.id} />;
+
+  const eventMatch = matchPath("/events/:eventId", path);
+  if (eventMatch) return <EventDetailsPage eventId={eventMatch.eventId} />;
+
+  const foodMatch = matchPath("/food/:itemId", path);
+  if (foodMatch) return <FoodDetailsPage itemId={foodMatch.itemId} />;
+
+  const stallMatch = matchPath("/stalls/:stallId", path);
+  if (stallMatch) return <StallDetailsPage stallId={stallMatch.stallId} />;
+
   switch (path) {
     case "/":
-      return <Home />;
+      return <HomePage />;
     case "/events":
       return <EventsPage />;
-    case "/search":
-      return <SearchPage />;
-    case "/welcome":
-      return <Welcome />;
-    case "/stalls":
-      return <Explore />;
     case "/food":
-      return <FoodStalls />;
-    case "/games":
-      return <GameStalls />;
-    case "/sports":
-      return <SportsPage />;
-    case "/culturals":
-      return <CulturalsPage />;
-    case "/creo":
-      return <CreoPage />;
+      return <FoodPage />;
+    case "/offers":
+      return <OffersPage />;
     case "/map":
       return <MapPage />;
-    case "/offers":
-      return <Offers />;
-    case "/categories":
-      return <Categories />;
-    case "/plan":
+    case "/ask":
+      return <AskPage />;
+    case "/my-plan":
       return <PlanPage />;
+    case "/games":
+      return <Games />;
+    case "/stories":
+      return <Stories />;
+    case "/login":
+    case "/passes":
+      return <LoginPage />;
     case "/profile":
       return <ProfilePage />;
-    case "/favorites":
-      return <FavoritesPage />;
-    case "/more":
-      return <MorePage />;
-    case "/ai":
-      return <AIPage />;
-    case "/register":
-      return <Register />;
-    case "/about":
-      return <About />;
-    case "/contact":
-      return <Contact />;
-    case "/vendor":
-      return <VendorDashboard />;
-    case "/admin":
-      return <AdminDashboard />;
     default:
-      return <NotFound />;
-  }
-}
-
-class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
-  state = { error: false };
-  static getDerivedStateFromError() {
-    return { error: true };
-  }
-  render() {
-    if (this.state.error)
       return (
-        <div className="wrap py-20">
-          <ErrorState body="This page hit a snag. Reload to try again." onRetry={() => window.location.reload()} />
+        <div className="mx-auto max-w-xl px-4 py-20">
+          <EmptyBlock
+            title="Page not found"
+            body={`No route matches "${path}".`}
+            action={<Link to="/" className="inline-flex h-11 items-center rounded-[3px] bg-ink px-5 text-sm font-semibold text-white">Back Home</Link>}
+          />
         </div>
       );
-    return this.props.children;
   }
 }
 
 export default function App() {
   const { path } = useLocation();
-  useSyncExternalStore(subscribeFestivalData, getFestivalDataVersion);
-
-  useEffect(() => {
-    void syncFestivalFromBackend();
-    let lastSyncAt = Date.now();
-    const syncWhenVisible = () => {
-      if (document.visibilityState !== "visible" || Date.now() - lastSyncAt < 30_000) return;
-      lastSyncAt = Date.now();
-      void syncFestivalFromBackend(true);
-    };
-    const intervalId = window.setInterval(syncWhenVisible, 60_000);
-    window.addEventListener("focus", syncWhenVisible);
-    document.addEventListener("visibilitychange", syncWhenVisible);
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener("focus", syncWhenVisible);
-      document.removeEventListener("visibilitychange", syncWhenVisible);
-    };
-  }, []);
 
   return (
-    <ThemeProvider>
-      <Layout hideFooter={path === "/ai" || path === "/map"} edgeToEdge={path === "/map"}>
-        <Boundary key={path}>
-          <Routes />
-        </Boundary>
-      </Layout>
-    </ThemeProvider>
+    <AppProvider>
+      <FestivalProvider>
+        <div className="flex min-h-screen flex-col bg-white text-ink">
+          <Intro />
+          <Nav />
+          <main className="flex-1 pb-20 lg:pb-0">
+            <Routes />
+          </main>
+          {path === "/" && <Footer />}
+          <Dock />
+          <Toast />
+        </div>
+      </FestivalProvider>
+    </AppProvider>
   );
 }

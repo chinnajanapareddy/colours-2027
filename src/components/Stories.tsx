@@ -1,0 +1,1029 @@
+import { CameraIcon, EyeIcon, HeartIcon, ImageIcon, MapPinIcon, PlusIcon, RowsIcon, SquaresFourIcon, TrashIcon, TrophyIcon, XIcon } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
+import { PLACE, PLACES, type PlaceId } from "@/data/places";
+import { STRAND, STRANDS, tint, type StrandId } from "@/data/strands";
+import { useApp } from "@/lib/appContext";
+import { useFestival } from "@/lib/festival";
+import {
+  createRemoteStory,
+  deleteRemoteStory,
+  fetchPhotoContest,
+  fetchStories,
+  incrementRemoteView,
+  readSeen,
+  resolvePhotoMimeType,
+  seedStories,
+  setLovedId,
+  timeAgo,
+  toggleRemoteLove,
+  uploadStoryPhotoChunked,
+  writeSeen,
+  type PhotoContestData,
+  type Story,
+} from "@/lib/stories";
+import { cn } from "@/utils/cn";
+import { EmptyBlock, LoadingBlock } from "./StatusViews";
+import { Sheet, Title } from "./ui";
+import { Link } from "@/lib/router";
+
+const media = (s: Story) => ({
+  src: s.src,
+  poster: s.stock
+    ? `https://images.pexels.com/photos/${s.stock}/pexels-photo-${s.stock}.jpeg?auto=compress&cs=tinysrgb&w=900`
+    : undefined,
+});
+
+function Frame({ story, eager }: { story: Story; eager: boolean }) {
+  const { src, poster } = media(story);
+
+  return (
+    <div
+      className="relative h-full w-full select-none overflow-hidden bg-(--c)"
+      style={tint(story.strand)}
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+    >
+      {src || poster ? (
+        <img
+          src={src ?? poster}
+          alt={story.alt ?? (story.text || "COLOURS 2027 festival photo")}
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          draggable={false}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
+      ) : (
+        <span className="absolute inset-x-2 top-8 bottom-24 opacity-30 [--sw:26px]" aria-hidden="true">
+          <span className="block h-full w-full">
+            {STRAND[story.strand].letter && <GlyphS ch={STRAND[story.strand].letter} />}
+          </span>
+        </span>
+      )}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-linear-to-t from-black/85 to-transparent" />
+    </div>
+  );
+}
+
+/* The strand letter as a fallback, drawn from the wordmark's paths. */
+function GlyphS({ ch }: { ch: string }) {
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="block h-full w-full overflow-visible">
+      <path d={LETTER[ch]} fill="none" stroke="currentColor" strokeLinecap="square" vectorEffect="non-scaling-stroke" style={{ strokeWidth: "var(--sw)" }} />
+    </svg>
+  );
+}
+const LETTER: Record<string, string> = {
+  C: "M100 27C100 9 80 0 50 0C19 0 0 19 0 50C0 81 19 100 50 100C80 100 100 91 100 73",
+  O: "M50 0C81 0 100 19 100 50C100 81 81 100 50 100C19 100 0 81 0 50C0 19 19 0 50 0Z",
+  L: "M0 0V100H100",
+  U: "M0 0V52C0 82 19 100 50 100C81 100 100 82 100 52V0",
+  R: "M0 100V0H54C84 0 100 9 100 27C100 45 84 54 54 54H0M54 54C86 54 100 64 100 84V100",
+  S: "M100 25C100 8 80 0 50 0C19 0 0 8 0 26C0 43 17 47 50 50C83 53 100 57 100 74C100 92 81 100 50 100C20 100 0 92 0 75",
+};
+
+function Compose({
+  open,
+  onClose,
+  onPosted,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPosted: (story: Story) => void;
+}) {
+  const { showToast } = useApp();
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+  const [strand, setStrand] = useState<StrandId>("food");
+  const [place, setPlace] = useState<PlaceId | "">("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [composeError, setComposeError] = useState<string | null>(null);
+  const galleryInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const handleFileSelected = (file: File | undefined) => {
+    if (!file) return;
+    setComposeError(null);
+    if (!resolvePhotoMimeType(file)) {
+      setComposeError("Only JPG, JPEG, PNG, and WEBP photos are supported.");
+      return;
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const clearPhoto = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(null);
+    setPreviewUrl(null);
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    setComposeError(null);
+    if (!text.trim() && !selectedFile) {
+      setComposeError("Write a line or select a photo before posting.");
+      return;
+    }
+
+    setBusy(true);
+    setUploadPct(selectedFile ? 0 : null);
+    try {
+      let imageUrl: string | undefined;
+      if (selectedFile) {
+        imageUrl = await uploadStoryPhotoChunked(selectedFile, (pct) => setUploadPct(pct));
+      }
+      const created = await createRemoteStory({
+        name: name.trim() || "Guest",
+        text: text.trim(),
+        strand,
+        place: place || undefined,
+        imageUrl,
+      });
+      onPosted(created);
+      setText("");
+      clearPhoto();
+      setUploadPct(null);
+      onClose();
+      showToast("Posted! Your photo is now first in the feed.");
+    } catch (err) {
+      setComposeError(err instanceof Error ? err.message : "Could not upload story. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} label="Post a photo story">
+      <div className="p-5 pb-8 md:p-7">
+        <h3 className="text-3xl leading-none font-semibold tracking-[-0.02em] font-stretch-110%">Post a photo</h3>
+        <p className="mt-2 leading-snug text-mute">
+          Share an original JPG, PNG, or WEBP photo from the grounds. It stays live for 24 hours.
+        </p>
+
+        <label className="mt-6 block">
+          <span className="text-[0.9375rem] font-semibold">Your name</span>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={20}
+            placeholder="Sravani"
+            className="mt-1.5 h-12 w-full rounded-[3px] border border-line px-3 outline-offset-2 outline-ink"
+          />
+        </label>
+
+        <label className="mt-4 block">
+          <span className="text-[0.9375rem] font-semibold">What just happened?</span>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={140}
+            rows={3}
+            placeholder="Fifth plate of punugulu, no regrets."
+            className="mt-1.5 w-full rounded-[3px] border border-line p-3 outline-offset-2 outline-ink"
+          />
+          <span className="mt-1 block text-right text-[0.9375rem] text-mute">{text.length}/140</span>
+        </label>
+
+        <fieldset className="mt-4">
+          <legend className="text-[0.9375rem] font-semibold">Colour</legend>
+          <div className="mt-2 flex gap-2">
+            {STRANDS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={strand === s.id}
+                aria-label={s.name}
+                onClick={() => setStrand(s.id)}
+                className={cn(
+                  "h-11 w-11 rounded-[3px] transition-transform",
+                  strand === s.id ? "scale-110 ring-2 ring-ink ring-offset-2" : "hover:scale-105",
+                )}
+                style={{ background: s.hex }}
+              />
+            ))}
+          </div>
+        </fieldset>
+
+        <label className="mt-4 block">
+          <span className="text-[0.9375rem] font-semibold">Where are you?</span>
+          <select
+            value={place}
+            onChange={(e) => setPlace(e.target.value as PlaceId | "")}
+            className="mt-1.5 h-12 w-full rounded-[3px] border border-line px-3 outline-offset-2 outline-ink"
+          >
+            <option value="">Not saying</option>
+            {PLACES.filter((p) => p.kind !== "service").map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <input
+            ref={galleryInput}
+            type="file"
+            accept="image/jpeg,image/jpg,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              handleFileSelected(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <input
+            ref={cameraInput}
+            type="file"
+            accept="image/jpeg,image/jpg,image/png,image/webp"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => {
+              handleFileSelected(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => galleryInput.current?.click()}
+            className="inline-flex h-12 items-center gap-2 rounded-[3px] border border-ink/25 px-4 text-sm font-semibold hover:border-ink disabled:opacity-50"
+          >
+            <ImageIcon size={18} weight="bold" />
+            <span>{selectedFile ? "Change photo" : "Choose photo"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => cameraInput.current?.click()}
+            className="inline-flex h-12 items-center gap-2 rounded-[3px] border border-ink/25 px-4 text-sm font-semibold hover:border-ink disabled:opacity-50"
+          >
+            <CameraIcon size={18} weight="bold" />
+            <span>Take photo</span>
+          </button>
+          {previewUrl && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={clearPhoto}
+                className="h-12 px-1 text-sm font-semibold text-mute underline underline-offset-4 hover:text-ink"
+              >
+                Remove
+              </button>
+              <img src={previewUrl} alt="Selected preview" className="h-12 w-12 rounded-[3px] object-cover" />
+            </>
+          )}
+        </div>
+
+        {busy && uploadPct !== null && (
+          <div className="mt-4">
+            <div className="flex justify-between text-xs font-semibold text-mute">
+              <span>Uploading original photo…</span>
+              <span>{uploadPct}%</span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-mist">
+              <div className="h-full bg-ink transition-all duration-200" style={{ width: `${uploadPct}%` }} />
+            </div>
+          </div>
+        )}
+
+        {composeError && (
+          <p role="alert" className="mt-4 rounded-[3px] border border-music/30 bg-music/5 px-3 py-2 text-sm font-medium text-music">
+            {composeError}
+          </p>
+        )}
+
+        <div className="mt-6 flex gap-2">
+          <button
+            type="button"
+            onClick={submit}
+            disabled={busy}
+            className="h-12 flex-1 rounded-[3px] bg-ink px-5 font-semibold text-white hover:bg-soot disabled:opacity-50"
+          >
+            {busy ? (uploadPct !== null ? `Uploading ${uploadPct}%…` : "Posting…") : "Post it"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="h-12 rounded-[3px] border border-ink/25 px-5 font-semibold hover:border-ink disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function Reel({
+  story,
+  seen,
+  eager,
+  onNext,
+  onLove,
+  onDelete,
+  onMap,
+}: {
+  story: Story;
+  seen: boolean;
+  eager: boolean;
+  onNext: () => void;
+  onLove: () => void;
+  onDelete: () => void;
+  onMap: () => void;
+}) {
+  const strand = STRAND[story.strand];
+  return (
+    <article
+      className="relative flex h-full w-full shrink-0 snap-center snap-always flex-col overflow-hidden bg-soot text-white md:snap-align-none"
+      style={tint(story.strand)}
+    >
+      <button type="button" onClick={onNext} aria-label="Next story" className="absolute inset-0 z-10" />
+
+      <div className="absolute inset-0">
+        <Frame story={story} eager={eager} />
+      </div>
+
+      <div className="relative z-20 flex items-center justify-between gap-3 p-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-(--on)",
+              seen ? "ring-1 ring-white/40" : "ring-2 ring-white ring-offset-2 ring-offset-black/40",
+            )}
+            style={{ background: strand.hex }}
+          >
+            {story.name[0]}
+          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="truncate font-semibold">{story.name}</p>
+            <p className="text-[0.8125rem] text-white/75">{timeAgo(story.at)} ago</p>
+          </div>
+        </div>
+        {story.mine && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete();
+            }}
+            aria-label="Delete your story"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-black/65 px-3.5 text-xs font-semibold text-white backdrop-blur-xs transition-colors hover:bg-music"
+          >
+            <TrashIcon size={15} weight="bold" />
+            <span>Delete</span>
+          </button>
+        )}
+      </div>
+
+      <div className="relative z-20 mt-auto p-4 pb-5">
+        {story.text && <p className="text-[1.125rem] leading-snug font-medium">{story.text}</p>}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[0.875rem] text-white/80">
+          {story.place ? (
+            <button type="button" onClick={onMap} className="inline-flex items-center gap-1 font-medium hover:text-white">
+              <MapPinIcon size={15} weight="bold" />
+              <span>{PLACE[story.place]?.name ?? story.place}</span>
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-4">
+            <span className="inline-flex items-center gap-1">
+              <EyeIcon size={16} weight="bold" />
+              {story.views}
+            </span>
+            <button
+              type="button"
+              onClick={onLove}
+              aria-pressed={story.loved}
+              className="inline-flex items-center gap-1 font-semibold hover:text-white"
+            >
+              <HeartIcon size={16} weight={story.loved ? "fill" : "bold"} />
+              {story.loves}
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function Stories() {
+  const { showOnMap } = useFestival();
+  const { user, authLoading, showToast } = useApp();
+  const [stories, setStories] = useState<Story[]>([]);
+  const [loadingStories, setLoadingStories] = useState(false);
+  const [seen, setSeen] = useState<string[]>(readSeen);
+  const [composing, setComposing] = useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "swipe" | "contest">("grid");
+  const [contestData, setContestData] = useState<PhotoContestData | null>(null);
+  const [contestLoading, setContestLoading] = useState(false);
+  const [index, setIndex] = useState(0);
+  const feed = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!user || viewMode !== "contest") return;
+    let active = true;
+    setContestLoading(true);
+    fetchPhotoContest()
+      .then((res) => {
+        if (active) setContestData(res);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setContestLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, viewMode]);
+
+  useEffect(() => {
+    if (!user) {
+      setStories([]);
+      return;
+    }
+    let active = true;
+    setLoadingStories(true);
+    fetchStories()
+      .then((list) => {
+        if (active) setStories(list);
+      })
+      .catch(() => {
+        if (active) setStories(seedStories());
+      })
+      .finally(() => {
+        if (active) setLoadingStories(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const current = stories[index];
+
+  const handlePosted = (created: Story) => {
+    setStories((prev) => [created, ...prev].sort((a, b) => b.at - a.at));
+    setIndex(0);
+    requestAnimationFrame(() => {
+      feed.current?.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+    });
+  };
+
+  const remember = (id: string) => {
+    if (seen.includes(id)) return;
+    const next = [...seen, id];
+    writeSeen(next);
+    setSeen(next);
+  };
+
+  const markView = (story: Story) => {
+    if (readSeen().includes(`v${story.id}`)) return;
+    writeSeen([...readSeen(), `v${story.id}`]);
+    setStories((prev) => prev.map((s) => (s.id === story.id ? { ...s, views: s.views + 1 } : s)));
+    void incrementRemoteView(story.id);
+  };
+
+  const scrollTo = (i: number) => {
+    const el = feed.current?.children[i] as HTMLElement | undefined;
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+  };
+  const go = (i: number) => {
+    const next = Math.max(0, Math.min(stories.length - 1, i));
+    setIndex(next);
+    scrollTo(next);
+  };
+
+  useEffect(() => {
+    const el = feed.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          const i = Array.from(el.children).indexOf(e.target as HTMLElement);
+          if (i < 0) return;
+          setIndex(i);
+          const item = stories[i];
+          if (item) {
+            remember(item.id);
+            markView(item);
+          }
+        });
+      },
+      { root: el, threshold: 0.7 },
+    );
+    Array.from(el.children).forEach((c) => io.observe(c));
+    return () => io.disconnect();
+  }, [stories]);
+
+  const loveStory = async (target: Story) => {
+    const nextLoved = !target.loved;
+    setLovedId(target.id, nextLoved);
+    setStories((prev) =>
+      prev.map((s) =>
+        s.id === target.id ? { ...s, loves: Math.max(0, s.loves + (nextLoved ? 1 : -1)), loved: nextLoved } : s,
+      ),
+    );
+    const synced = await toggleRemoteLove(target.id);
+    if (synced) {
+      setLovedId(target.id, synced.loved);
+      setStories((prev) =>
+        prev.map((s) => (s.id === target.id ? { ...s, loves: synced.loves, loved: synced.loved } : s)),
+      );
+    }
+  };
+  const love = () => current && loveStory(current);
+
+  const openSwipeAt = (i: number) => {
+    setViewMode("swipe");
+    setIndex(i);
+    requestAnimationFrame(() => scrollTo(i));
+  };
+
+  return (
+    <section id="stories" aria-labelledby="stories-title" className="bg-mist px-4 py-16 md:px-8 md:py-24">
+      <div className="mb-7 hidden flex-wrap items-end justify-between gap-x-10 gap-y-4 md:mb-10 md:flex">
+        <div>
+          <Title>
+            <span id="stories-title">Posted now</span>
+          </Title>
+          <p className="mt-4 max-w-[34rem] text-lg leading-snug text-mute md:mt-6 md:text-xl">
+            Photos and moments from the grounds. Anything you add stays for 24 hours and then fades away.
+          </p>
+        </div>
+        {user && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-[0.9375rem] font-semibold uppercase tracking-[0.14em] text-mute">
+              {stories.length} posts in the last day
+            </p>
+            <div role="tablist" aria-label="Stories view mode" className="inline-flex rounded-[4px] border border-line bg-white p-1">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === "grid"}
+                onClick={() => setViewMode("grid")}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-[3px] px-3 text-xs font-semibold transition-colors",
+                  viewMode === "grid" ? "bg-ink text-white" : "text-mute hover:text-ink",
+                )}
+              >
+                <SquaresFourIcon size={15} weight="bold" />
+                <span>Feed Grid</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === "swipe"}
+                onClick={() => openSwipeAt(index)}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-[3px] px-3 text-xs font-semibold transition-colors",
+                  viewMode === "swipe" ? "bg-ink text-white" : "text-mute hover:text-ink",
+                )}
+              >
+                <RowsIcon size={15} weight="bold" />
+                <span>Swipe</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === "contest"}
+                onClick={() => setViewMode("contest")}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-[3px] px-3 text-xs font-semibold transition-colors",
+                  viewMode === "contest" ? "bg-ink text-white" : "text-mute hover:text-ink",
+                )}
+              >
+                <TrophyIcon size={15} weight="bold" />
+                <span>Contest</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:hidden">
+        <div>
+          <h2 id="stories-title" className="text-4xl leading-none font-semibold tracking-[-0.03em] font-stretch-115%">
+            Posted now
+          </h2>
+          <p className="mt-2 text-[0.9375rem] leading-snug text-mute">
+            {user ? `${stories.length} photo stories in the last day.` : "Sign in to view and post festival photo stories."}
+          </p>
+        </div>
+        {user && (
+          <div role="tablist" aria-label="Stories view mode mobile" className="inline-flex rounded-[4px] border border-line bg-white p-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "grid"}
+              onClick={() => setViewMode("grid")}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-[3px] px-2.5 text-xs font-semibold transition-colors",
+                viewMode === "grid" ? "bg-ink text-white" : "text-mute hover:text-ink",
+              )}
+            >
+              <SquaresFourIcon size={14} weight="bold" />
+              <span>Feed Grid</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "swipe"}
+              onClick={() => openSwipeAt(index)}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-[3px] px-2.5 text-xs font-semibold transition-colors",
+                viewMode === "swipe" ? "bg-ink text-white" : "text-mute hover:text-ink",
+              )}
+            >
+              <RowsIcon size={14} weight="bold" />
+              <span>Swipe</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "contest"}
+              onClick={() => setViewMode("contest")}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-[3px] px-2.5 text-xs font-semibold transition-colors",
+                viewMode === "contest" ? "bg-ink text-white" : "text-mute hover:text-ink",
+              )}
+            >
+              <TrophyIcon size={14} weight="bold" />
+              <span>Contest</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {authLoading || (user && loadingStories && stories.length === 0) ? (
+        <LoadingBlock label="Checking your account…" rows={1} />
+      ) : !user ? (
+        <div className="mx-auto max-w-lg py-6">
+          <EmptyBlock
+            title="Sign in to view & post stories"
+            body="Only signed-in visitors can view posted photos and share moments from the grounds."
+            action={
+              <Link
+                to="/login"
+                className="inline-flex h-11 items-center rounded-[3px] bg-ink px-5 text-sm font-semibold text-white hover:bg-soot"
+              >
+                Sign in to Continue
+              </Link>
+            }
+          />
+        </div>
+      ) : viewMode === "contest" ? (
+        <div className="space-y-6">
+          <div className="grid gap-4 rounded-[4px] border border-line bg-white p-5 md:grid-cols-[1.2fr_1fr]">
+            <div>
+              <p className="text-xs font-bold tracking-widest text-art uppercase">
+                {contestData?.contestDate ?? "Today"} · {contestData?.windowLabel ?? "12:00 AM – 11:59 PM IST"}
+              </p>
+              <h3 className="mt-1 text-2xl font-semibold text-ink">
+                {contestData?.config.title ?? "Daily Photo Contest"}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-mute">
+                {contestData?.config.rules ??
+                  "One contest per calendar day (12:00 AM – 11:59 PM IST). One like per verified user per photo. All entries undergo suspicious-activity review before winners are finalized."}
+              </p>
+            </div>
+            <div className="overflow-hidden rounded-[4px] border border-line">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-mist text-xs font-semibold uppercase text-mute">
+                  <tr>
+                    <th className="px-3 py-2">Rank</th>
+                    <th className="px-3 py-2 text-right">Prize</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  <tr>
+                    <td className="px-3 py-2 font-semibold">🥇 1st</td>
+                    <td className="px-3 py-2 text-right font-semibold">{contestData?.config.prize1 ?? "Admin configured"}</td>
+                  </tr>
+                  <tr>
+                    <td className="px-3 py-2 font-semibold">🥈 2nd</td>
+                    <td className="px-3 py-2 text-right font-semibold">{contestData?.config.prize2 ?? "Admin configured"}</td>
+                  </tr>
+                  <tr>
+                    <td className="px-3 py-2 font-semibold">🥉 3rd</td>
+                    <td className="px-3 py-2 text-right font-semibold">{contestData?.config.prize3 ?? "Admin configured"}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {contestLoading && !contestData ? (
+            <LoadingBlock label="Loading daily leaderboard…" rows={1} />
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-3">
+              {/* Leading Now (Live) */}
+              <section className="rounded-[4px] border border-line bg-white p-5">
+                <div className="flex items-center justify-between border-b border-line pb-3">
+                  <h4 className="font-semibold text-ink">Leading Now</h4>
+                  <span className="rounded-full bg-mist px-2.5 py-0.5 text-[11px] font-semibold text-mute">Live · Unverified</span>
+                </div>
+                {contestData?.leadingNow.length ? (
+                  <ul className="mt-3 divide-y divide-line">
+                    {contestData.leadingNow.map((entry) => (
+                      <li key={entry.id} className="flex items-center gap-3 py-2.5">
+                        <span className="w-6 shrink-0 text-sm font-bold text-ink">#{entry.rank}</span>
+                        {entry.src && (
+                          <img src={entry.src} alt={entry.text || entry.name} loading="lazy" className="size-11 shrink-0 rounded-[3px] object-cover" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-ink">{entry.name}</p>
+                          <p className="truncate text-xs text-mute">{entry.text || "Photo entry"}</p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-music">
+                          <HeartIcon size={13} weight="fill" />
+                          {entry.loves}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-4 text-sm text-mute">No photo entries yet today. Post a photo to enter!</p>
+                )}
+              </section>
+
+              {/* Today's Winners (Final Verified) */}
+              <section className="rounded-[4px] border border-line bg-white p-5">
+                <div className="flex items-center justify-between border-b border-line pb-3">
+                  <h4 className="font-semibold text-ink">Today&apos;s Winners</h4>
+                  <span className="rounded-full bg-sport/10 px-2.5 py-0.5 text-[11px] font-semibold text-sport">Final Verified</span>
+                </div>
+                {contestData?.todaysWinners.length ? (
+                  <ul className="mt-3 divide-y divide-line">
+                    {contestData.todaysWinners.map((w) => (
+                      <li key={`${w.contest_date}-${w.rank}`} className="flex items-center gap-3 py-2.5">
+                        <span className="text-base">{w.rank === 1 ? "🥇" : w.rank === 2 ? "🥈" : "🥉"}</span>
+                        {w.image_url && (
+                          <img src={w.image_url} alt={w.caption || w.author_name} loading="lazy" className="size-11 shrink-0 rounded-[3px] object-cover" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-ink">{w.author_name}</p>
+                          <p className="truncate text-xs text-mute">{w.prize}</p>
+                        </div>
+                        <span className="text-xs font-semibold text-ink">{w.loves} ♥</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-4 text-sm text-mute">
+                    Pending Admin verification. Final verified winners are published after the 11:59 PM IST cutoff and suspicious-activity review.
+                  </p>
+                )}
+              </section>
+
+              {/* Past Winners */}
+              <section className="rounded-[4px] border border-line bg-white p-5">
+                <div className="flex items-center justify-between border-b border-line pb-3">
+                  <h4 className="font-semibold text-ink">Past Winners</h4>
+                  <span className="rounded-full bg-mist px-2.5 py-0.5 text-[11px] font-semibold text-mute">History</span>
+                </div>
+                {contestData?.pastWinners.length ? (
+                  <ul className="mt-3 divide-y divide-line">
+                    {contestData.pastWinners.map((w) => (
+                      <li key={`${w.contest_date}-${w.rank}`} className="flex items-center gap-3 py-2.5">
+                        <span className="text-base">{w.rank === 1 ? "🥇" : w.rank === 2 ? "🥈" : "🥉"}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-ink">{w.author_name}</p>
+                          <p className="truncate text-xs text-mute">
+                            {w.contest_date} · {w.prize}
+                          </p>
+                        </div>
+                        <span className="text-xs font-semibold text-ink">{w.loves} ♥</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-4 text-sm text-mute">No past contest history recorded yet.</p>
+                )}
+              </section>
+            </div>
+          )}
+        </div>
+      ) : viewMode === "grid" ? (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-line bg-white p-4">
+            <div>
+              <p className="font-semibold text-ink">Share your festival moment</p>
+              <p className="text-xs text-mute">Original JPG, PNG, or WEBP photos appear in the feed for 24 hours.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setComposing(true)}
+              className="inline-flex h-11 items-center gap-2 rounded-[3px] bg-ink px-4 text-sm font-semibold text-white hover:bg-soot"
+            >
+              <PlusIcon size={16} weight="bold" />
+              <span>Your story</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {stories.map((s, i) => {
+              const { src, poster } = media(s);
+              const strand = STRAND[s.strand];
+              return (
+                <article
+                  key={s.id}
+                  className="group flex flex-col overflow-hidden rounded-[4px] border border-line bg-white"
+                >
+                  <button
+                    type="button"
+                    onClick={() => openSwipeAt(i)}
+                    className="relative aspect-[4/5] w-full overflow-hidden bg-soot text-left"
+                    style={tint(s.strand)}
+                  >
+                    {src || poster ? (
+                      <img
+                        src={src ?? poster}
+                        alt={s.alt ?? (s.text || "COLOURS 2027 photo")}
+                        loading={i <= 3 ? "eager" : "lazy"}
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center p-4 text-center text-sm font-semibold text-white" style={{ background: strand.hex }}>
+                        {s.text}
+                      </span>
+                    )}
+                    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-linear-to-b from-black/60 to-transparent p-2.5 text-white">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-(--on)"
+                          style={{ background: strand.hex }}
+                        >
+                          {s.name[0]}
+                        </span>
+                        <span className="truncate text-xs font-semibold">{s.name}</span>
+                      </div>
+                      <span className="shrink-0 text-[11px] text-white/80">{timeAgo(s.at)}</span>
+                    </div>
+                  </button>
+
+                  <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                    {s.text && <p className="line-clamp-2 text-xs leading-snug text-ink">{s.text}</p>}
+                    <div className="flex items-center justify-between gap-2 pt-1 text-xs text-mute">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => loveStory(s)}
+                          aria-pressed={s.loved}
+                          className={cn("inline-flex items-center gap-1 font-semibold hover:text-ink", s.loved && "text-music")}
+                        >
+                          <HeartIcon size={14} weight={s.loved ? "fill" : "bold"} />
+                          <span>{s.loves}</span>
+                        </button>
+                        <span className="inline-flex items-center gap-1">
+                          <EyeIcon size={14} weight="bold" />
+                          <span>{s.views}</span>
+                        </span>
+                      </div>
+                      {s.mine ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setStories((prev) => prev.filter((x) => x.id !== s.id));
+                            try {
+                              await deleteRemoteStory(s.id);
+                              showToast("Your story was removed.");
+                            } catch {
+                              showToast("Could not delete story from server.");
+                            }
+                          }}
+                          aria-label="Delete your story"
+                          className="inline-flex items-center gap-1 font-semibold text-music hover:underline"
+                        >
+                          <TrashIcon size={13} weight="bold" />
+                          <span>Delete</span>
+                        </button>
+                      ) : s.place ? (
+                        <button
+                          type="button"
+                          onClick={() => showOnMap(s.place!)}
+                          className="inline-flex items-center gap-1 truncate font-medium hover:text-ink"
+                        >
+                          <MapPinIcon size={13} weight="bold" />
+                          <span className="truncate">{PLACE[s.place]?.name ?? s.place}</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+      <div className="relative -mx-4 md:mx-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-6">
+        <div
+          ref={feed}
+          data-lenis-prevent
+          onContextMenu={(e) => e.preventDefault()}
+          className="no-scrollbar flex h-[calc(100svh-11.5rem)] snap-y snap-mandatory flex-col overflow-y-auto overscroll-contain md:h-[46rem] md:snap-x md:snap-mandatory md:flex-row md:overflow-x-auto md:overflow-y-hidden"
+        >
+          {stories.map((s, i) => (
+            <Reel
+              key={s.id}
+              story={s}
+              seen={seen.includes(s.id)}
+              eager={i <= 1}
+              onNext={() => go(i + 1)}
+              onLove={i === index ? love : () => {}}
+              onDelete={async () => {
+                if (!s.mine) return;
+                setStories((prev) => prev.filter((x) => x.id !== s.id));
+                try {
+                  await deleteRemoteStory(s.id);
+                  showToast("Your story was removed.");
+                } catch {
+                  showToast("Could not delete story from server.");
+                }
+              }}
+              onMap={() => s.place && showOnMap(s.place)}
+            />
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3 md:mt-0 md:justify-between">
+          <button
+            type="button"
+            onClick={() => setComposing(true)}
+            className="group flex w-full items-center gap-4 rounded-[3px] bg-white p-4 text-left md:h-full md:flex-col md:justify-center md:gap-3 md:p-6"
+          >
+            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-ink text-white transition-transform group-hover:scale-105">
+              <PlusIcon size={26} weight="bold" />
+            </span>
+            <span className="text-left">
+              <span className="block text-lg font-semibold">Your story</span>
+              <span className="block text-[0.9375rem] text-mute">Post a JPG, PNG or WEBP photo</span>
+            </span>
+          </button>
+          {current?.mine && (
+            <button
+              type="button"
+              onClick={async () => {
+                const target = current;
+                setStories((prev) => prev.filter((x) => x.id !== target.id));
+                try {
+                  await deleteRemoteStory(target.id);
+                  showToast("Your story was removed.");
+                } catch {
+                  showToast("Could not delete story from server.");
+                }
+              }}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[3px] border border-music/30 bg-white px-4 text-sm font-semibold text-music transition-colors hover:bg-music/5"
+            >
+              <TrashIcon size={16} weight="bold" />
+              <span>Delete current post</span>
+            </button>
+          )}
+          <div className="mt-4 hidden items-center justify-between md:flex">
+            <p className="text-[0.9375rem] text-mute">Original quality photos, saved for 24 hours.</p>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => go(index - 1)}
+                disabled={index === 0}
+                aria-label="Previous story"
+                className="grid size-11 place-items-center rounded-[3px] border border-line transition-colors hover:border-ink disabled:opacity-35"
+              >
+                <XIcon size={0} className="hidden" />
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                  <path d="M15 6l-6 6 6 6" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => go(index + 1)}
+                disabled={index >= stories.length - 1}
+                aria-label="Next story"
+                className="grid size-11 place-items-center rounded-[3px] border border-line transition-colors hover:border-ink disabled:opacity-35"
+              >
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      )}
+
+      {user && <Compose open={composing} onClose={() => setComposing(false)} onPosted={handlePosted} />}
+    </section>
+  );
+}

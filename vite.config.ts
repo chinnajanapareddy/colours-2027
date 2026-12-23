@@ -10,21 +10,19 @@ const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), viteSingleFile({ useRecommendedBuildConfig: false })],
-  base: "/",
-  build: {
-    assetsDir: "assets",
-    assetsInlineLimit: 0,
-    cssCodeSplit: false,
-    rollupOptions: {
-      output: {
-        inlineDynamicImports: true,
-      },
-    },
-  },
+  plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
+    },
+  },
+  server: {
+    port: 5175,
+    proxy: {
+      "/api": "http://127.0.0.1:4000",
+      "/agents": "http://127.0.0.1:4000",
+      "/health": "http://127.0.0.1:4000",
+      "/uploads": "http://127.0.0.1:4000",
     },
   },
 });

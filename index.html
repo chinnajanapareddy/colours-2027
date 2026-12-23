@@ -3,36 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#FAF3E8" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="COLOURS 2027" />
-    <title>COLOURS ’27 · Street Food Festival · Aditya University</title>
+    <title>COLOURS ’27 | Aditya University, 7 to 9 January 2027</title>
     <meta
       name="description"
-      content="Taste the Festival. Feel the Flavour. Three days, endless flavours, 18+ food stalls, digital menus, offers and interactive ground map for COLOURS 2027, January 7–9, 2027 at Aditya University."
+      content="Aditya University's three-day food, culture, sports and entertainment festival. Browse events, read stall menus, find your way round the Surampalem campus and plan all three days."
     />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="application-name" content="COLOURS ’27" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="COLOURS" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/pwa.png" />
+    <meta property="og:title" content="COLOURS ’27 at Aditya University" />
+    <meta property="og:description" content="Three days of food, culture, sport and music in Surampalem. 7 to 9 January 2027." />
+    <meta property="og:type" content="website" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&display=swap"
-      rel="stylesheet"
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath fill='%23c22770' d='M0 0h4v28H0z'/%3E%3Cpath fill='%23f9b503' d='M4 0h4v28H4z'/%3E%3Cpath fill='%231848c6' d='M8 0h4v28H8z'/%3E%3Cpath fill='%23cf2d1b' d='M12 0h4v28h-4z'/%3E%3Cpath fill='%2307853f' d='M16 0h4v28h-4z'/%3E%3Cpath fill='%23693ba4' d='M20 0h4v28h-4z'/%3E%3Cpath fill='%23f16110' d='M24 0h4v28h-4z'/%3E%3C/svg%3E"
     />
   </head>
   <body>
-    <script>
-      try {
-        var saved = localStorage.getItem("colours_theme_mode");
-        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        var t = (saved === "night" || saved === "morning") ? saved : (prefersDark ? "night" : "morning");
-        document.documentElement.dataset.theme = t;
-        document.documentElement.style.colorScheme = t === "night" ? "dark" : "light";
-      } catch (e) {}
-    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
