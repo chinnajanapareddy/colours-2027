@@ -1,6 +1,6 @@
 # COLOURS 2027
 
-COLOURS 2027 is a food-festival platform with a public React/PWA website, a stall-manager portal, an Express API, PostgreSQL storage, local image uploads, and optional external AI providers.
+COLOURS 2027 is a food-festival platform with a public React/PWA website, a stall portal for stall owners, an Express API, PostgreSQL storage, local image uploads, and optional external AI providers.
 
 The VPS deployment runs PostgreSQL and the API on the server. Nginx serves both frontend builds and proxies API and upload requests. Supabase is only needed temporarily when importing existing data and public Storage images; it is not part of the running application.
 
@@ -11,7 +11,7 @@ The API retrieves published COLOURS events from Aditya University's Central Even
 ## Repository layout
 
 - `src/` — public website and PWA.
-- `manager-portal/` — manager dashboard, served at `/manager/`.
+- `manager-portal/` — Stall Portal for stall owners, served at `/manager/`. Owners edit their stall details and photos, menu, availability, prices, offers, game details and account. An admin creates their accounts and assigns stalls (`POST /api/admin/managers`).
 - `server/` — Express API, PostgreSQL schema, data import and admin provisioning scripts.
 - `deploy/` — example systemd and Nginx configuration for the VPS.
 
@@ -44,7 +44,7 @@ Requirements: Node.js 20+, npm, and PostgreSQL 14+.
    npm --prefix manager-portal run dev
    ```
 
-The API listens on `127.0.0.1:4000`; the public app runs on Vite's default port `5173`, and the manager portal on `5174`. Development frontend env examples point to the local API. In production, leave the Vite API URL variables empty so both apps use the same-origin Nginx proxy.
+The API listens on `127.0.0.1:4000`; the public app runs on Vite's default port `5173`, and the manager portal on `5174`. The Stall Portal calls the API on its own origin; in development Vite proxies `/api` and `/uploads` to port 4000. In production, leave the Vite API URL variables empty so both apps use the same-origin Nginx proxy.
 
 ## Importing existing Supabase data
 

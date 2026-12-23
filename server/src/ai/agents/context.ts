@@ -69,6 +69,8 @@ export interface FestivalContextData {
     tagline: string;
     description?: string;
     image?: string;
+    logoUrl?: string | null;
+    bannerUrl?: string | null;
     accent?: string;
     mainCategory: MainStallCategory;
     subcategoryId?: string | null;
@@ -534,6 +536,8 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
         tagline: s.tagline ?? "",
         description: s.description ?? "",
         image: s.image ?? "/img/biryani.jpg",
+        logoUrl: s.logo_url ?? null,
+        bannerUrl: s.banner_url ?? null,
         accent: s.accent ?? "#F97316",
         mainCategory: (s.main_category as MainStallCategory) ?? (isPending ? "unassigned" : "food"),
         subcategoryId: s.subcategory_id ?? null,
