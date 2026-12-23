@@ -3,8 +3,10 @@ import { signOutFirebase } from "./firebase";
 const ACCESS_TOKEN_KEY = "colours_manager_access";
 const REFRESH_TOKEN_KEY = "colours_manager_refresh";
 
-const rawApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.trim() ?? "";
-const API_BASE = (rawApiBase || (import.meta.env.DEV ? "http://localhost:4000" : "")).replace(/\/+$/, "");
+// Empty means same origin (Nginx in production, the Vite proxy in development).
+export const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined)?.trim() ?? "").replace(/\/+$/, "");
+
+export const SESSION_ENDED_EVENT = "colours-manager-session-ended";
 
 interface SessionResponse {
   session?: { access_token?: string; refresh_token?: string };
@@ -24,18 +26,34 @@ export function getAccessToken(): string | null {
   return localStorage.getItem(ACCESS_TOKEN_KEY);
 }
 
-export async function refreshAccessToken(): Promise<string> {
+let refreshing: Promise<string> | null = null;
+
+/** Refresh tokens are single-use, so parallel requests must share one refresh call. */
+export function refreshAccessToken(): Promise<string> {
+  refreshing ??= doRefresh().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+function endSession(message: string): never {
+  clearSession();
+  window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: message }));
+  throw new Error(message);
+}
+
+async function doRefresh(): Promise<string> {
   const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
-  if (!refreshToken) throw new Error("Session expired. Please sign in again.");
+  if (!refreshToken) endSession("Session expired. Please sign in again.");
   const response = await fetch(`${API_BASE}/api/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken }),
   });
-  const result = await response.json() as SessionResponse;
-  if (!response.ok || !result.session?.access_token || !result.session.refresh_token) {
-    clearSession();
-    throw new Error(result.error ?? "Session expired. Please sign in again.");
+  const result = (await response.json().catch(() => ({}))) as SessionResponse;
+  if (response.status === 401) endSession(result.error ?? "Session expired. Please sign in again.");
+  if (!response.ok || !result.session?.access_token) {
+    throw new Error(result.error ?? "Could not reach the server. Please try again.");
   }
   saveSession(result.session);
   return result.session.access_token;
@@ -82,7 +100,7 @@ export async function managerSignOut(): Promise<void> {
   const accessToken = getAccessToken();
   const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
   try {
-    if (accessToken && refreshToken && API_BASE) {
+    if (accessToken && refreshToken) {
       const response = await fetch(`${API_BASE}/api/auth/logout`, {
         method: "POST",
         headers: {

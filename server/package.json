@@ -3,11 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "seed": "tsx database/seed.ts",
+    "seed:sample": "tsx database/seed.ts --sample",
     "create-admin": "tsx scripts/createAdmin.ts",
     "migrate:supabase": "tsx scripts/migrateFromSupabase.ts",
     "migrate:media": "tsx scripts/migrateSupabaseMedia.ts",

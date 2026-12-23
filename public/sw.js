@@ -1,5 +1,5 @@
 // Network-first for HTML & never cache /api, /agents, /health
-const APP = "colours27-app-v4";
+const APP = "colours27-app-v5";
 const PHOTOS = "colours27-photos-v1";
 const VIDEO = "colours27-video-v1";
 const PRECACHE = ["./"];
@@ -28,6 +28,11 @@ self.addEventListener("fetch", (e) => {
 
   // Never intercept backend API, AI, health, or upload requests
   if (url.origin === location.origin && /^\/(api|agents|health|uploads)(\/|$)/.test(url.pathname)) {
+    return;
+  }
+
+  // The Stall Portal and Admin Panel are separate apps: leave them to the network
+  if (url.origin === location.origin && /^\/(manager|admin)(\/|$)/.test(url.pathname)) {
     return;
   }
 

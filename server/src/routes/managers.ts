@@ -24,6 +24,21 @@ const MenuItemSchema = z.object({
   featured: z.boolean().default(false),
 });
 
+// Updates must not reuse the create schema: its defaults would overwrite every field
+// the request left out (e.g. "mark sold out" would erase the description).
+const MenuItemPatchSchema = z.object({
+  name: MenuItemSchema.shape.name.optional(),
+  price: MenuItemSchema.shape.price.optional(),
+  diet: MenuItemSchema.shape.diet.optional(),
+  section: z.string().min(1).max(60).optional(),
+  categoryId: z.string().nullable().optional(),
+  description: z.string().max(400).optional(),
+  image: z.string().max(1000).nullable().optional(),
+  available: z.boolean().optional(),
+  popular: z.boolean().optional(),
+  featured: z.boolean().optional(),
+});
+
 const OfferSchema = z.object({
   title: z.string().min(2).max(140),
   type: z.string().min(2).max(40).default("Combo"),
@@ -164,7 +179,7 @@ managersRouter.post("/api/manager/stalls/:stallId/menu", async (req, res, next) 
 
 managersRouter.patch("/api/manager/menu/:id", async (req, res, next) => {
   try {
-    const body = MenuItemSchema.partial().parse(req.body);
+    const body = MenuItemPatchSchema.parse(req.body);
     const existing = await query<{ stall_id: string }>("SELECT stall_id FROM menu_items WHERE id = $1", [req.params.id]);
     if (!existing.rows[0]) throw new HttpError(404, "Menu item not found.");
     await assertAssignedStall(req.user!.id, req.user!.role === "admin", existing.rows[0].stall_id);

@@ -2,9 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ALL_OFFICIAL_CATEGORIES, OFFICIAL_FESTIVAL_INFO } from "../src/data/officialFestivalData.js";
+import { env } from "../src/config/env.js";
 import { pool, query } from "../src/db/pool.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Default: festival reference data only, and existing rows are never touched.
+// --sample adds made-up stalls, dishes and offers for local development.
+const sample = process.argv.includes("--sample");
 const raw = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../data/raw.json"), "utf8"));
 
 async function upsert(table: string, rows: Array<Record<string, unknown>>, keyColumns: string[]): Promise<void> {
@@ -18,20 +22,23 @@ async function upsert(table: string, rows: Array<Record<string, unknown>>, keyCo
     await query(
       `INSERT INTO "${table}" (${columns.map((column) => `"${column}"`).join(", ")})
        VALUES (${columns.map((_, index) => `$${index + 1}`).join(", ")})
-       ON CONFLICT (${conflict}) ${assignments ? `DO UPDATE SET ${assignments}` : "DO NOTHING"}`,
+       ON CONFLICT (${conflict}) ${sample && assignments ? `DO UPDATE SET ${assignments}` : "DO NOTHING"}`,
       columns.map((column) => row[column]),
     );
   }
 }
 
 async function seed(): Promise<void> {
+  if (sample && env.NODE_ENV === "production") throw new Error("Sample data must not be loaded in production.");
   await query(
     `INSERT INTO festival_config
       (id, name, institution, event, dates, start_date, end_date, venue, expected_participation, data_verified)
      VALUES ('colours-2027', $1, $2, $3, $4, $5, $6, $7, $8, false)
-     ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, institution = EXCLUDED.institution,
+     ON CONFLICT (id) DO ${sample
+       ? `UPDATE SET name = EXCLUDED.name, institution = EXCLUDED.institution,
        event = EXCLUDED.event, dates = EXCLUDED.dates, start_date = EXCLUDED.start_date,
-       end_date = EXCLUDED.end_date, venue = EXCLUDED.venue, expected_participation = EXCLUDED.expected_participation`,
+       end_date = EXCLUDED.end_date, venue = EXCLUDED.venue, expected_participation = EXCLUDED.expected_participation`
+       : "NOTHING"}`,
     [
       raw.festival.name ?? OFFICIAL_FESTIVAL_INFO.name,
       raw.festival.institution ?? OFFICIAL_FESTIVAL_INFO.institution,
@@ -79,14 +86,16 @@ async function seed(): Promise<void> {
       status: "active",
     };
   });
-  await upsert("stalls", stalls, ["id"]);
+  if (sample) await upsert("stalls", stalls, ["id"]);
 
   await query(
     `INSERT INTO ground_map (id, width, height, boundary, entrance, open_area, nodes, edges, verified)
      VALUES ('main', $1, $2, $3, $4, $5, $6, $7, $8)
-     ON CONFLICT (id) DO UPDATE SET width = EXCLUDED.width, height = EXCLUDED.height,
+     ON CONFLICT (id) DO ${sample
+       ? `UPDATE SET width = EXCLUDED.width, height = EXCLUDED.height,
        boundary = EXCLUDED.boundary, entrance = EXCLUDED.entrance, open_area = EXCLUDED.open_area,
-       nodes = EXCLUDED.nodes, edges = EXCLUDED.edges, verified = EXCLUDED.verified`,
+       nodes = EXCLUDED.nodes, edges = EXCLUDED.edges, verified = EXCLUDED.verified`
+       : "NOTHING"}`,
     [
       raw.map.width, raw.map.height, JSON.stringify(raw.map.boundary), JSON.stringify(raw.map.entrance),
       JSON.stringify(raw.map.openArea), JSON.stringify(raw.map.nodes), JSON.stringify(raw.map.edges),
@@ -104,8 +113,8 @@ async function seed(): Promise<void> {
     side: slot.side,
     zone: "food_zone",
     coordinates_verified: false,
-    availability: slot.availability ?? "available",
-    stall_id: raw.stalls.find((stall: Record<string, any>) => stall.slotId === slot.id)?.id ?? null,
+    availability: sample ? (slot.availability ?? "available") : "available",
+    stall_id: sample ? (raw.stalls.find((stall: Record<string, any>) => stall.slotId === slot.id)?.id ?? null) : null,
   }));
   await upsert("map_slots", slots, ["id"]);
 
@@ -121,7 +130,7 @@ async function seed(): Promise<void> {
     },
   ], ["id"]);
 
-  await upsert("menu_items", raw.menuItems.map((item: Record<string, any>) => ({
+  if (sample) await upsert("menu_items", raw.menuItems.map((item: Record<string, any>) => ({
     id: item.id,
     stall_id: item.stallId,
     name: item.name,
@@ -133,7 +142,7 @@ async function seed(): Promise<void> {
     popular: Boolean(item.popular),
   })), ["id"]);
 
-  await upsert("offers", raw.offers.map((offer: Record<string, any>) => ({
+  if (sample) await upsert("offers", raw.offers.map((offer: Record<string, any>) => ({
     id: offer.id,
     stall_id: offer.stallId,
     title: offer.title,
@@ -147,7 +156,7 @@ async function seed(): Promise<void> {
     approval_status: "approved",
   })), ["id"]);
 
-  console.log("Festival data seeded into PostgreSQL.");
+  console.log(sample ? "Reference and SAMPLE data seeded." : "Festival reference data seeded. No stalls, dishes, offers or accounts added.");
 }
 
 seed()

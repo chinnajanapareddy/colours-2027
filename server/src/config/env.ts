@@ -35,6 +35,10 @@ const EnvSchema = z.object({
   CENTRAL_EVENTS_ASSET_ORIGIN: z.string().url().default("https://colours.adityauniversity.in"),
   JWT_SECRET: z.string().default("change-me-local-only-change-before-production"),
   MEDIA_DIR: z.string().default("./uploads"),
+  // Per client IP. Raise it if many visitors share one address (campus Wi-Fi).
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  // Largest story photo in MB. 0 keeps the current behaviour: no limit.
+  STORY_MAX_UPLOAD_MB: z.coerce.number().int().nonnegative().default(0),
   PUBLIC_API_URL: z.string().default(""),
   ADMIN_INITIAL_EMAIL: z.string().default(""),
   ADMIN_INITIAL_PASSWORD: z.string().default(""),
@@ -107,8 +111,11 @@ const EnvSchema = z.object({
     if (!config.DATABASE_URL) {
       ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "DATABASE_URL is required in production." });
     }
-    if (config.JWT_SECRET.length < 32 || config.JWT_SECRET.startsWith("change-me-")) {
+    if (config.JWT_SECRET.length < 32 || /^change-me-|REPLACE/i.test(config.JWT_SECRET)) {
       ctx.addIssue({ code: "custom", path: ["JWT_SECRET"], message: "Set a unique JWT_SECRET of at least 32 characters." });
+    }
+    if (/REPLACE/.test(config.DATABASE_URL)) {
+      ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "Replace the placeholder database password." });
     }
   }
 });

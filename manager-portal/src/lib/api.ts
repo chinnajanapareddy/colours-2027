@@ -1,22 +1,21 @@
-import { getAccessToken, refreshAccessToken } from "./session";
-
-const rawApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.trim() ?? "";
-const API_BASE = (rawApiBase || (import.meta.env.DEV ? "http://localhost:4000" : "")).replace(/\/+$/, "");
+import { API_BASE, getAccessToken, refreshAccessToken } from "./session";
 
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+
+export type Diet = "veg" | "nonveg" | "egg";
 
 export interface Stall {
   id: string;
   slot_id: string | null;
-  stall_number?: string;
+  stall_number?: string | null;
   name: string;
   vendor: string;
   tagline: string;
   description: string;
   main_category?: "food" | "games" | "unassigned";
-  subcategory_id?: string | null;
   category_ids: string[];
   image: string;
+  banner_url?: string | null;
   status: string;
   allocation_status?: "confirmed" | "pending_allocation" | "suspended";
   game_name?: string | null;
@@ -30,13 +29,13 @@ export interface MenuItem {
   stall_id: string;
   name: string;
   price: number;
-  diet: "veg" | "nonveg" | "egg";
+  diet: Diet;
   section: string;
   description: string;
   image?: string | null;
   available: boolean;
   popular: boolean;
-  featured?: boolean;
+  featured: boolean;
 }
 
 export interface Offer {
@@ -49,6 +48,7 @@ export interface Offer {
   offer_price: number;
   valid_from: string;
   valid_to: string;
+  image: string;
   approval_status: "pending" | "approved" | "rejected";
 }
 
@@ -56,22 +56,62 @@ export interface ManagerProfile {
   id: string;
   email: string;
   full_name: string;
+  mobile?: string | null;
   role: "user" | "manager" | "admin";
   status: "active" | "suspended";
 }
 
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let token = getAccessToken();
-  if (!token) throw new Error("Not authenticated.");
+export type StallPatch = Partial<{
+  name: string;
+  tagline: string;
+  description: string;
+  image: string;
+  bannerUrl: string | null;
+  gameName: string | null;
+  gameRules: string | null;
+  gameDuration: string | null;
+  gamePrice: number | null;
+}>;
 
-  const send = (accessToken: string) => fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-      ...(init.headers ?? {}),
-    },
-  });
+export type MenuInput = Pick<MenuItem, "name" | "price" | "diet" | "section" | "description" | "available" | "popular" | "featured"> & {
+  image: string | null;
+};
+
+export interface OfferInput {
+  title: string;
+  type: string;
+  description: string;
+  originalPrice: number;
+  offerPrice: number;
+  validFrom: string;
+  validTo: string;
+  image: string;
+}
+
+// PostgreSQL NUMERIC columns arrive as strings ("220.00").
+const toStall = (s: Stall): Stall => ({ ...s, game_price: s.game_price == null ? null : Number(s.game_price) });
+const toItem = (m: MenuItem): MenuItem => ({ ...m, price: Number(m.price) });
+const toOffer = (o: Offer): Offer => ({
+  ...o,
+  original_price: Number(o.original_price),
+  offer_price: Number(o.offer_price),
+  valid_from: o.valid_from.slice(0, 10),
+  valid_to: o.valid_to.slice(0, 10),
+});
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
+
+  const send = (accessToken: string) =>
+    fetch(`${API_BASE}${path}`, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch(() => {
+      throw new Error("No connection to the server. Check your internet and try again.");
+    });
+
   let res = await send(token);
   if (res.status === 401) {
     token = await refreshAccessToken();
@@ -80,104 +120,60 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error ?? `Request failed (${res.status})`);
+    const issue = json.issues?.[0];
+    throw new Error(issue ? `${issue.path}: ${issue.message}` : (json.error ?? `Request failed (${res.status})`));
   }
   return json as T;
 }
 
-export const managerApi = {
-  getMe: () => apiFetch<{ profile: ManagerProfile }>("/api/auth/me"),
-  getAssignedStalls: () =>
-    apiFetch<{ stalls: Stall[]; menuItems: MenuItem[]; offers: Offer[] }>("/api/manager/stalls"),
-  updateStall: (stallId: string, body: { name?: string; tagline?: string; description?: string; image?: string }) =>
-    apiFetch<{ stall: Stall }>(`/api/manager/stalls/${stallId}`, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-    }),
+function readBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(new Error("Could not read that file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+const id = encodeURIComponent;
+
+export const api = {
+  me: () => request<{ profile: ManagerProfile }>("GET", "/api/auth/me"),
+  updateMe: (body: { fullName: string; mobile: string | null }) =>
+    request<{ profile: ManagerProfile }>("PATCH", "/api/auth/me", body),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    request<{ ok: boolean }>("PATCH", "/api/auth/password", body),
+
+  load: async () => {
+    const data = await request<{ stalls: Stall[]; menuItems: MenuItem[]; offers: Offer[] }>("GET", "/api/manager/stalls");
+    return { stalls: data.stalls.map(toStall), menuItems: data.menuItems.map(toItem), offers: data.offers.map(toOffer) };
+  },
+
+  updateStall: async (stallId: string, body: StallPatch) =>
+    toStall((await request<{ stall: Stall }>("PATCH", `/api/manager/stalls/${id(stallId)}`, body)).stall),
+
+  createItem: async (stallId: string, body: MenuInput) =>
+    toItem((await request<{ item: MenuItem }>("POST", `/api/manager/stalls/${id(stallId)}/menu`, body)).item),
+  updateItem: async (itemId: string, body: Partial<MenuInput>) =>
+    toItem((await request<{ item: MenuItem }>("PATCH", `/api/manager/menu/${id(itemId)}`, body)).item),
+  deleteItem: (itemId: string) => request<{ ok: boolean }>("DELETE", `/api/manager/menu/${id(itemId)}`),
+
+  createOffer: async (stallId: string, body: OfferInput) =>
+    toOffer((await request<{ offer: Offer }>("POST", `/api/manager/stalls/${id(stallId)}/offers`, body)).offer),
+  updateOffer: async (offerId: string, body: OfferInput) =>
+    toOffer((await request<{ offer: Offer }>("PATCH", `/api/manager/offers/${id(offerId)}`, body)).offer),
+  deleteOffer: (offerId: string) => request<{ ok: boolean }>("DELETE", `/api/manager/offers/${id(offerId)}`),
+
   uploadImage: async (file: File): Promise<string> => {
-    const allowed = ["image/jpeg", "image/png", "image/webp"] as const;
-    if (!allowed.includes(file.type as (typeof allowed)[number])) {
-      throw new Error("Please select a JPG, PNG, or WebP image.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      throw new Error("Please choose a JPG, PNG or WebP photo.");
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      throw new Error("Image must be 3 MB or smaller for serverless upload.");
-    }
-    const base64 = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = String(reader.result ?? "");
-        resolve(result.split(",")[1] ?? "");
-      };
-      reader.onerror = () => reject(new Error("Failed to read image file."));
-      reader.readAsDataURL(file);
-    });
-    const res = await apiFetch<{ url: string }>("/api/manager/upload-image", {
-      method: "POST",
-      body: JSON.stringify({ fileName: file.name, contentType: file.type, base64 }),
+    if (file.size > MAX_UPLOAD_BYTES) throw new Error("Photo must be 3 MB or smaller.");
+    const res = await request<{ url: string }>("POST", "/api/manager/upload-image", {
+      fileName: file.name.slice(-120),
+      contentType: file.type,
+      base64: await readBase64(file),
     });
     return res.url;
   },
-  createMenuItem: (
-    stallId: string,
-    body: {
-      name: string;
-      price: number;
-      diet: "veg" | "nonveg" | "egg";
-      section: string;
-      description: string;
-      image?: string | null;
-      available: boolean;
-      popular: boolean;
-    },
-  ) =>
-    apiFetch<{ item: MenuItem }>(`/api/manager/stalls/${stallId}/menu`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  updateMenuItem: (id: string, body: Partial<Omit<MenuItem, "id" | "stall_id">>) =>
-    apiFetch<{ item: MenuItem }>(`/api/manager/menu/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-    }),
-  deleteMenuItem: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/api/manager/menu/${id}`, {
-      method: "DELETE",
-    }),
-  createOffer: (
-    stallId: string,
-    body: {
-      title: string;
-      type: string;
-      description: string;
-      originalPrice: number;
-      offerPrice: number;
-      validFrom: string;
-      validTo: string;
-    },
-  ) =>
-    apiFetch<{ offer: Offer }>(`/api/manager/stalls/${stallId}/offers`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  updateOffer: (
-    id: string,
-    body: Partial<{
-      title: string;
-      type: string;
-      description: string;
-      originalPrice: number;
-      offerPrice: number;
-      validFrom: string;
-      validTo: string;
-      image: string;
-    }>,
-  ) =>
-    apiFetch<{ offer: Offer }>(`/api/manager/offers/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-    }),
-  deleteOffer: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/api/manager/offers/${id}`, {
-      method: "DELETE",
-    }),
 };

@@ -1,5 +1,11 @@
-import { Pool } from "pg";
+import pg from "pg";
 import { env } from "../config/env.js";
+
+const { Pool, types } = pg;
+
+// Keep DATE columns as "YYYY-MM-DD" strings. The default Date object breaks offer
+// updates and can shift the day when the server is not on UTC.
+types.setTypeParser(types.builtins.DATE, (value) => value);
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL || undefined,

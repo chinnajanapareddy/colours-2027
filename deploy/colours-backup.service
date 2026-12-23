@@ -1,0 +1,9 @@
+[Unit]
+Description=COLOURS 2027 backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=colours
+Group=colours
+ExecStart=/opt/colours-2027/current/deploy/scripts/backup.sh
