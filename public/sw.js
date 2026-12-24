@@ -31,8 +31,8 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // The Stall Portal and Admin Panel are separate apps: leave them to the network
-  if (url.origin === location.origin && /^\/(manager|admin)(\/|$)/.test(url.pathname)) {
+  // The Stall Portal, Admin Panel, and Stall Owner Portal are separate apps: leave them to the network
+  if (url.origin === location.origin && /^\/(manager|admin|stall-owner)(\/|$)/.test(url.pathname)) {
     return;
   }
 

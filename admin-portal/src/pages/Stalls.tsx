@@ -139,7 +139,7 @@ export function Stalls({ initial }: { initial: string }) {
 
   return (
     <div className="space-y-5">
-      <PageTitle title="Stalls" sub={`${stalls.length} stall records. Empty ground slots have no record and aren't listed.`} />
+      <PageTitle title="Stalls" sub={`All ${stalls.length} festival stalls (confirmed and pending allocation).`} />
       <input className="input" type="search" placeholder="Search by number, name or vendor" aria-label="Search stalls" value={search} onChange={(e) => setSearch(e.target.value)} />
       <Chips value={filter} onChange={setFilter} options={FILTERS} />
       {shown.length ? (

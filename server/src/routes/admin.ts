@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { Router } from "express";
 import { z } from "zod";
 import { hashPassword } from "../auth/credentials.js";
@@ -13,6 +14,24 @@ import { HttpError } from "../middleware/error.js";
 export const adminRouter = Router();
 
 adminRouter.use("/api/admin", requireAdmin());
+
+async function ensureOfficialStallSlots(client: PoolClient, stallIds: string[]): Promise<void> {
+  for (const stallId of stallIds) {
+    const match = stallId.match(/^stall-(\d{3})$/);
+    if (!match) continue;
+    const num = Number(match[1]);
+    if (num < 1 || num > 152) continue;
+    await client.query(
+      `INSERT INTO stalls (
+         id, stall_number, name, vendor, main_category, allocation_status, status, tagline, description, image
+       )
+       VALUES ($1, $2, $3, 'Pending Allocation', 'unassigned', 'pending_allocation', 'pending',
+               'Pending official stall allocation', 'Official COLOURS 2027 stall slot awaiting final allocation.', '')
+       ON CONFLICT (id) DO NOTHING`,
+      [stallId, match[1], `Stall ${match[1]}`],
+    );
+  }
+}
 
 adminRouter.get("/api/admin/managers", async (_req, res, next) => {
   try {
@@ -62,6 +81,7 @@ adminRouter.post("/api/admin/managers", async (req, res, next) => {
       [user.id, user.email, body.fullName, body.mobile ?? null],
     );
     if (uniqueStalls.length) {
+      await ensureOfficialStallSlots(client, uniqueStalls);
       const { rowCount } = await client.query(
         "SELECT id FROM stalls WHERE id = ANY($1::text[])",
         [uniqueStalls],
@@ -116,6 +136,7 @@ adminRouter.put("/api/admin/managers/:id/stalls", async (req, res, next) => {
     );
     if (!managers[0]) throw new HttpError(404, "Manager not found.");
     if (uniqueStalls.length) {
+      await ensureOfficialStallSlots(client, uniqueStalls);
       const { rowCount } = await client.query("SELECT id FROM stalls WHERE id = ANY($1::text[])", [uniqueStalls]);
       if (rowCount !== uniqueStalls.length) throw new HttpError(400, "One or more selected stalls do not exist.");
     }

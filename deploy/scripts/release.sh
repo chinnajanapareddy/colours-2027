@@ -22,11 +22,11 @@ mkdir -p "$OUT"
 trap 'echo "Build failed; removing $OUT" >&2; rm -rf "$OUT"' ERR
 git -C "$REPO" archive "$SHA" | tar -x -C "$OUT"
 
-for app in . server manager-portal admin-portal; do
+for app in . server manager-portal admin-portal stall-owner-portal; do
   (cd "$OUT/$app" && npm ci --include=dev --no-audit --no-fund)
 done
 (cd "$OUT/server" && npm test && npm run build)
-for app in . manager-portal admin-portal; do
+for app in . manager-portal admin-portal stall-owner-portal; do
   (cd "$OUT/$app" && npm run build)
 done
 
@@ -34,10 +34,11 @@ mkdir -p "$OUT/web"
 cp -r "$OUT/dist" "$OUT/web/site"
 cp -r "$OUT/manager-portal/dist" "$OUT/web/manager"
 cp -r "$OUT/admin-portal/dist" "$OUT/web/admin"
-rm -rf "$OUT/node_modules" "$OUT/manager-portal/node_modules" "$OUT/admin-portal/node_modules"
+cp -r "$OUT/stall-owner-portal/dist" "$OUT/web/stall-owner"
+rm -rf "$OUT/node_modules" "$OUT/manager-portal/node_modules" "$OUT/admin-portal/node_modules" "$OUT/stall-owner-portal/node_modules"
 
 # A build pointing at a developer machine must never ship.
-if grep -rlE "(localhost|127\.0\.0\.1):(4000|517[3-6])" "$OUT/web"; then
+if grep -rlE "(localhost|127\.0\.0\.1):(4000|517[3-7])" "$OUT/web"; then
   echo "The build above contains a local development URL." >&2
   false
 fi

@@ -1,4 +1,4 @@
-import { ArrowsClockwiseIcon, ForkKnifeIcon, HouseIcon, StorefrontIcon, TagIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, ClipboardTextIcon, ForkKnifeIcon, HouseIcon, StorefrontIcon, TagIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store";
 import { ThemeToggleButton } from "../lib/theme";
@@ -7,15 +7,17 @@ import { Home } from "../pages/Home";
 import { Menu } from "../pages/Menu";
 import { Offers } from "../pages/Offers";
 import { StallPage } from "../pages/StallPage";
+import { StallRequests } from "../pages/StallRequests";
 import { Button, Empty, Overlays, cx } from "./ui";
 
-export type Route = "home" | "stall" | "menu" | "offers" | "account";
+export type Route = "home" | "stall" | "menu" | "offers" | "requests" | "account";
 
 const NAV = [
   ["home", "Home", HouseIcon],
   ["stall", "My stall", StorefrontIcon],
   ["menu", "Menu", ForkKnifeIcon],
   ["offers", "Offers", TagIcon],
+  ["requests", "Stall Requests", ClipboardTextIcon],
   ["account", "Account", UserCircleIcon],
 ] as const;
 
@@ -126,6 +128,8 @@ export function Shell() {
         )}
         {route === "account" ? (
           <div className="page"><Account /></div>
+        ) : route === "requests" ? (
+          <div className="page"><StallRequests /></div>
         ) : !stall ? (
           loading ? (
             <div aria-label="Loading your stalls" role="status" className="space-y-4">

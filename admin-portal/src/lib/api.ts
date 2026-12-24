@@ -134,6 +134,26 @@ const toOffer = (o: Offer): Offer => ({
 
 const id = encodeURIComponent;
 
+interface OverviewStall {
+  id: string;
+  slotId?: string | null;
+  stallNumber?: string;
+  name: string;
+  vendor: string;
+  tagline?: string;
+  description?: string;
+  image?: string;
+  mainCategory?: Stall["main_category"];
+  allocationStatus?: Stall["allocation_status"];
+  status?: Stall["status"];
+  featured?: boolean;
+  popular?: boolean;
+  gameName?: string | null;
+  gameRules?: string | null;
+  gameDuration?: string | null;
+  gamePrice?: number | null;
+}
+
 export const api = {
   /** /api/auth/me works for any role, so the caller must check it. */
   me: () => request<{ profile: AdminProfile & { status: string }; user: { otpAuthenticated: boolean } }>("GET", "/api/auth/me"),
@@ -145,10 +165,41 @@ export const api = {
       request<{ stalls: Stall[]; menuItems: MenuItem[] }>("GET", "/api/manager/stalls"),
       request<{ managers: Manager[] }>("GET", "/api/admin/managers"),
       request<{ offers: Offer[] }>("GET", "/api/admin/offers"),
-      request<{ stats: { totalStalls: number } }>("GET", "/api/admin/overview"),
+      request<{ stats: { totalStalls: number }; stalls?: OverviewStall[] }>("GET", "/api/admin/overview"),
     ]);
+
+    const byId = new Map<string, Stall>(all.stalls.map((s) => [s.id, toStall(s)]));
+    for (const ov of overview.stalls ?? []) {
+      if (byId.has(ov.id)) continue;
+      byId.set(ov.id, {
+        id: ov.id,
+        stall_number: ov.stallNumber ?? (ov.id.match(/(\d{3})$/)?.[1] || ""),
+        name: ov.name,
+        vendor: ov.vendor || "Pending Allocation",
+        tagline: ov.tagline ?? "",
+        description: ov.description ?? "",
+        main_category: ov.mainCategory ?? "unassigned",
+        category_ids: [],
+        image: ov.image ?? "",
+        status: ov.status ?? "pending",
+        allocation_status: ov.allocationStatus ?? "pending_allocation",
+        featured: Boolean(ov.featured),
+        popular: Boolean(ov.popular),
+        game_name: ov.gameName ?? null,
+        game_rules: ov.gameRules ?? null,
+        game_duration: ov.gameDuration ?? null,
+        game_price: ov.gamePrice ?? null,
+        owner_id: null,
+        updated_at: new Date().toISOString(),
+      });
+    }
+
+    const stalls = Array.from(byId.values()).sort((a, b) =>
+      (a.stall_number || a.id).localeCompare(b.stall_number || b.id, undefined, { numeric: true }),
+    );
+
     return {
-      stalls: all.stalls.map(toStall),
+      stalls,
       menu: all.menuItems.map(toItem),
       managers: managers.managers,
       offers: offers.offers.map(toOffer),

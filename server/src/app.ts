@@ -6,15 +6,19 @@ import path from "node:path";
 import { env } from "./config/env.js";
 import { optionalAuth } from "./middleware/auth.js";
 import { errorHandler } from "./middleware/error.js";
+import { adminOnboardingRouter } from "./routes/adminOnboarding.js";
 import { adminRouter } from "./routes/admin.js";
 import { adminAuthRouter } from "./routes/adminAuth.js";
 import { agentsRouter } from "./routes/agents.js";
 import { authRouter } from "./routes/auth.js";
 import { festivalRouter } from "./routes/festival.js";
 import { healthRouter } from "./routes/health.js";
-import { userRouter } from "./routes/user.js";
+import { managerOnboardingRouter } from "./routes/managerOnboarding.js";
 import { managersRouter } from "./routes/managers.js";
+import { onboardingRouter } from "./routes/onboarding.js";
+import { ownerRouter } from "./routes/owner.js";
 import { storiesRouter } from "./routes/stories.js";
+import { userRouter } from "./routes/user.js";
 
 export function createApp() {
   const app = express();
@@ -59,16 +63,20 @@ export function createApp() {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
-  app.use(express.json({ limit: "6mb" }));
+  app.use(express.json({ limit: "10mb" }));
   app.use(optionalAuth);
 
   app.use(healthRouter);
   app.use(agentsRouter);
   app.use(authRouter);
   app.use(festivalRouter);
+  app.use(onboardingRouter);
+  app.use(ownerRouter);
+  app.use(managerOnboardingRouter);
   app.use(managersRouter);
   app.use(storiesRouter);
   app.use(adminAuthRouter);
+  app.use(adminOnboardingRouter);
   app.use(adminRouter);
   app.use(userRouter);
 

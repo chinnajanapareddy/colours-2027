@@ -23,3 +23,23 @@ export async function query<T extends import("pg").QueryResultRow = import("pg")
   }
   return pool.query<T>(text, values);
 }
+
+export async function withTransaction<T>(
+  fn: (client: import("pg").PoolClient) => Promise<T>,
+): Promise<T> {
+  if (!env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is not configured.");
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
