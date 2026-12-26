@@ -1,4 +1,4 @@
-import { CameraIcon, EyeIcon, HeartIcon, ImageIcon, MapPinIcon, PlusIcon, RowsIcon, SquaresFourIcon, TrashIcon, TrophyIcon, XIcon } from "@phosphor-icons/react";
+import { CameraIcon, EyeIcon, HeartIcon, ImageIcon, MapPinIcon, PlusIcon, RowsIcon, SquaresFourIcon, TrashIcon, TrophyIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { PLACE, PLACES, type PlaceId } from "@/data/places";
 import { STRAND, STRANDS, tint, type StrandId } from "@/data/strands";
@@ -531,17 +531,23 @@ export function Stories() {
 
   useEffect(() => {
     let active = true;
-    setContestLoading(true);
-    fetchPublicContest()
-      .then((res) => {
-        if (active) setContestData(res);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setContestLoading(false);
-      });
+    const loadContest = (showLoader: boolean) => {
+      if (showLoader) setContestLoading(true);
+      fetchPublicContest()
+        .then((res) => {
+          if (active) setContestData(res);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active && showLoader) setContestLoading(false);
+        });
+    };
+    loadContest(true);
+    const onAuthChanged = () => loadContest(false);
+    window.addEventListener("colours-contest-auth-changed", onAuthChanged);
     return () => {
       active = false;
+      window.removeEventListener("colours-contest-auth-changed", onAuthChanged);
     };
   }, [viewMode]);
 
@@ -769,6 +775,73 @@ export function Stories() {
               <span>Contest</span>
             </button>
           </div>
+      </div>
+
+      {/* Live Stories & Contest Dashboard */}
+      <div
+        aria-label="Stories and Contest Dashboard"
+        className="mb-6 rounded-[4px] border border-line bg-white p-4 sm:p-5"
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-block size-2 rounded-full bg-sport" aria-hidden="true" />
+            <span className="text-[11px] font-bold tracking-[0.14em] text-ink uppercase">
+              Stories &amp; Contest Live Dashboard
+            </span>
+          </div>
+          {viewMode !== "contest" && (
+            <button
+              type="button"
+              onClick={() => setViewMode("contest")}
+              className="inline-flex items-center gap-1 rounded-[3px] bg-ink px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-ink/85"
+            >
+              <TrophyIcon size={12} weight="fill" />
+              <span>Join Contest →</span>
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-[3px] border border-line bg-mist/60 px-3.5 py-3">
+            <div className="flex items-center justify-between text-mute">
+              <span className="text-[10px] font-bold tracking-wider uppercase">Participants</span>
+              <UsersIcon size={15} weight="bold" className="text-art" />
+            </div>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-ink sm:text-[1.65rem]">
+              {(contestData?.stats?.totalParticipants ?? 0).toLocaleString("en-IN")}
+            </p>
+            <p className="mt-0.5 text-[11px] text-mute">Registered IDs</p>
+          </div>
+          <div className="rounded-[3px] border border-line bg-mist/60 px-3.5 py-3">
+            <div className="flex items-center justify-between text-mute">
+              <span className="text-[10px] font-bold tracking-wider uppercase">Contest Stories</span>
+              <CameraIcon size={15} weight="bold" className="text-food" />
+            </div>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-ink sm:text-[1.65rem]">
+              {(contestData?.stats?.totalContestStories ?? 0).toLocaleString("en-IN")}
+            </p>
+            <p className="mt-0.5 text-[11px] text-mute">Approved entries</p>
+          </div>
+          <div className="rounded-[3px] border border-line bg-mist/60 px-3.5 py-3">
+            <div className="flex items-center justify-between text-mute">
+              <span className="text-[10px] font-bold tracking-wider uppercase">Total Likes</span>
+              <HeartIcon size={15} weight="fill" className="text-dance" />
+            </div>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-ink sm:text-[1.65rem]">
+              {(contestData?.stats?.totalLikes ?? 0).toLocaleString("en-IN")}
+            </p>
+            <p className="mt-0.5 text-[11px] text-mute">Across contest</p>
+          </div>
+          <div className="rounded-[3px] border border-line bg-mist/60 px-3.5 py-3">
+            <div className="flex items-center justify-between text-mute">
+              <span className="text-[10px] font-bold tracking-wider uppercase">Valid Views</span>
+              <EyeIcon size={15} weight="bold" className="text-music" />
+            </div>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-ink sm:text-[1.65rem]">
+              {(contestData?.stats?.totalViews ?? 0).toLocaleString("en-IN")}
+            </p>
+            <p className="mt-0.5 text-[11px] text-mute">Unique views</p>
+          </div>
+        </div>
       </div>
 
       {viewMode === "contest" ? (

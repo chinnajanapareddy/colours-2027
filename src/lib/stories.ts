@@ -266,6 +266,13 @@ export interface PhotoContestData {
   leadingNow: ContestLeaderEntry[];
   todaysWinners: ContestWinnerRecord[];
   pastWinners: ContestWinnerRecord[];
+  stats?: {
+    totalParticipants: number;
+    totalContestStories: number;
+    totalLikes: number;
+    totalViews: number;
+    activeStories: number;
+  };
 }
 
 export async function fetchPublicContest(): Promise<PhotoContestData> {

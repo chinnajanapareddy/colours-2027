@@ -243,7 +243,7 @@ async function buildContestPayload() {
   const active = cfg?.active ?? true;
   const phase = computeContestPhase(active, startsAt, endsAt);
 
-  const [leadingRes, winnersRes] = await Promise.all([
+  const [leadingRes, winnersRes, storyStatsRes, participantsTblRes] = await Promise.all([
     query<{
       id: string;
       name: string;
@@ -294,7 +294,31 @@ async function buildContestPayload() {
        ORDER BY contest_date DESC, rank ASC
        LIMIT 60`,
     ),
+    query<{
+      total_contest_stories: number;
+      total_likes: number;
+      total_views: number;
+      active_stories: number;
+    }>(
+      `SELECT
+         COUNT(*) FILTER (WHERE contest_entry = true)::int AS total_contest_stories,
+         COALESCE(SUM(loves) FILTER (WHERE contest_entry = true), 0)::int AS total_likes,
+         COALESCE(SUM(views) FILTER (WHERE contest_entry = true), 0)::int AS total_views,
+         COUNT(*) FILTER (WHERE expires_at IS NULL OR expires_at > now())::int AS active_stories
+       FROM stories
+       WHERE moderation_status = 'approved'`,
+    ),
+    query<{ tbl: string | null }>(`SELECT to_regclass('public.contest_participants')::text AS tbl`),
   ]);
+
+  let totalParticipants = 0;
+  if (participantsTblRes.rows[0]?.tbl) {
+    const partRes = await query<{ total_participants: number }>(
+      `SELECT COUNT(*)::int AS total_participants FROM contest_participants WHERE status = 'active'`,
+    );
+    totalParticipants = partRes.rows[0]?.total_participants ?? 0;
+  }
+  const storyStats = storyStatsRes.rows[0];
 
   const todaysWinners = winnersRes.rows.filter((w) => w.contest_date === contestDate);
   const pastWinners = winnersRes.rows.filter((w) => w.contest_date !== contestDate);
@@ -338,6 +362,13 @@ async function buildContestPayload() {
     })),
     todaysWinners,
     pastWinners,
+    stats: {
+      totalParticipants,
+      totalContestStories: storyStats?.total_contest_stories ?? 0,
+      totalLikes: storyStats?.total_likes ?? 0,
+      totalViews: storyStats?.total_views ?? 0,
+      activeStories: storyStats?.active_stories ?? 0,
+    },
   };
 }
 
