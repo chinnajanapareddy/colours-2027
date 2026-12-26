@@ -670,12 +670,13 @@ export function Stories() {
             Photos and moments from the grounds. Anything you add stays for 24 hours and then fades away.
           </p>
         </div>
-        {user && (
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {user && (
             <p className="text-[0.9375rem] font-semibold uppercase tracking-[0.14em] text-mute">
               {stories.length} posts in the last day
             </p>
-            <div role="tablist" aria-label="Stories view mode" className="inline-flex rounded-[4px] border border-line bg-white p-1">
+          )}
+          <div role="tablist" aria-label="Stories view mode" className="inline-flex rounded-[4px] border border-line bg-white p-1">
               <button
                 type="button"
                 role="tab"
@@ -717,7 +718,6 @@ export function Stories() {
               </button>
             </div>
           </div>
-        )}
       </div>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:hidden">
         <div>
@@ -725,11 +725,10 @@ export function Stories() {
             Posted now
           </h2>
           <p className="mt-2 text-[0.9375rem] leading-snug text-mute">
-            {user ? `${stories.length} photo stories in the last day.` : "Sign in to view and post festival photo stories."}
+            {user ? `${stories.length} photo stories in the last day.` : "Sign in to view and post festival photo stories, or open Contest."}
           </p>
         </div>
-        {user && (
-          <div role="tablist" aria-label="Stories view mode mobile" className="inline-flex rounded-[4px] border border-line bg-white p-1">
+        <div role="tablist" aria-label="Stories view mode mobile" className="inline-flex rounded-[4px] border border-line bg-white p-1">
             <button
               type="button"
               role="tab"
@@ -770,146 +769,107 @@ export function Stories() {
               <span>Contest</span>
             </button>
           </div>
-        )}
       </div>
 
-      {contestData && contestData.config.active && contestData.phase !== "disabled" && (
-        <div
-          className={cn(
-            "mb-8 overflow-hidden rounded-[4px] border bg-white text-ink transition-all duration-500",
-            contestHighlight ? "border-ink ring-2 ring-ink/30" : "border-line",
-          )}
-        >
-          <div className="grid h-1.5 w-full grid-cols-7" aria-hidden="true">
-            <span className="bg-dance" />
-            <span className="bg-food" />
-            <span className="bg-art" />
-            <span className="bg-music" />
-            <span className="bg-sport" />
-            <span className="bg-stage" />
-            <span className="bg-fiesta" />
-          </div>
-          <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.2fr_1fr] lg:items-center">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-[3px] px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase",
-                    contestData.phase === "live"
-                      ? "bg-music text-white"
-                      : contestData.phase === "upcoming"
-                        ? "bg-food text-ink"
-                        : "bg-mist text-mute",
-                  )}
-                >
-                  <TrophyIcon size={13} weight="fill" />
-                  {contestData.phase === "live"
-                    ? "Contest Live Now"
-                    : contestData.phase === "upcoming"
-                      ? "Upcoming Food Story Contest"
-                      : "Contest Ended"}
-                </span>
-                <span className="font-mono text-xs font-semibold text-art">{contestData.config.hashtag}</span>
-              </div>
-              <h3 className="mt-3 text-2xl font-semibold tracking-[-0.02em] font-stretch-110% text-ink sm:text-3xl">
-                {contestData.config.title}
-              </h3>
-              <p className="mt-1.5 text-sm text-mute">{contestData.config.rules}</p>
-              <p className="mt-2 text-xs text-mute">
-                {new Date(contestData.config.startsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                {" — "}
-                {new Date(contestData.config.endsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                {" · "}
-                Score = Likes × {contestData.config.likeWeight} + Views × {contestData.config.viewWeight}
-              </p>
-            </div>
-
-            <div className="space-y-3 rounded-[4px] border border-line bg-mist p-4">
-              <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-mute uppercase">
-                <span>
-                  {contestData.phase === "upcoming"
-                    ? "Contest Starts In"
-                    : contestData.phase === "live"
-                      ? "Contest Ends In"
-                      : "Contest Window Complete"}
-                </span>
-                <span>{contestData.windowLabel}</span>
-              </div>
-              <div className="grid grid-cols-4 gap-2 text-center">
-                {[
-                  { label: "Days", val: countdown.days },
-                  { label: "Hours", val: countdown.hours },
-                  { label: "Minutes", val: countdown.minutes },
-                  { label: "Seconds", val: countdown.seconds },
-                ].map((u) => (
-                  <div key={u.label} className="rounded-[3px] border border-line bg-white py-2">
-                    <div className="text-xl font-bold tabular-nums text-ink sm:text-2xl">
-                      {String(u.val).padStart(2, "0")}
-                    </div>
-                    <div className="text-[10px] font-semibold tracking-wider text-mute uppercase">
-                      {u.label}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {contestData.phase === "live" ? (
-                user ? (
-                  <button
-                    type="button"
-                    onClick={() => setComposing(true)}
-                    className="h-11 w-full rounded-[3px] bg-ink text-sm font-semibold text-white transition hover:bg-soot"
-                  >
-                    + Submit Food Story Entry
-                  </button>
-                ) : (
-                  <Link
-                    to="/login"
-                    className="flex h-11 w-full items-center justify-center rounded-[3px] bg-ink text-sm font-semibold text-white hover:bg-soot"
-                  >
-                    Sign In to Enter Contest
-                  </Link>
-                )
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  className="h-11 w-full cursor-not-allowed rounded-[3px] border border-line bg-white text-xs font-semibold text-mute"
-                >
-                  {contestData.phase === "upcoming"
-                    ? `Submissions Open ${new Date(contestData.config.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}`
-                    : "Contest Submissions Closed"}
-                </button>
+      {viewMode === "contest" ? (
+        <div className="space-y-8">
+          {contestData && contestData.config.active && contestData.phase !== "disabled" && (
+            <div
+              className={cn(
+                "overflow-hidden rounded-[4px] border bg-white text-ink transition-all duration-500",
+                contestHighlight ? "border-ink ring-2 ring-ink/30" : "border-line",
               )}
+            >
+              <div className="grid h-1.5 w-full grid-cols-7" aria-hidden="true">
+                <span className="bg-dance" />
+                <span className="bg-food" />
+                <span className="bg-art" />
+                <span className="bg-music" />
+                <span className="bg-sport" />
+                <span className="bg-stage" />
+                <span className="bg-fiesta" />
+              </div>
+              <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-[3px] px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase",
+                        contestData.phase === "live"
+                          ? "bg-music text-white"
+                          : contestData.phase === "upcoming"
+                            ? "bg-food text-ink"
+                            : "bg-mist text-mute",
+                      )}
+                    >
+                      <TrophyIcon size={13} weight="fill" />
+                      {contestData.phase === "live"
+                        ? "Contest Live Now"
+                        : contestData.phase === "upcoming"
+                          ? "Upcoming Food Story Contest"
+                          : "Contest Ended"}
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-art">{contestData.config.hashtag}</span>
+                  </div>
+                  <h3 className="mt-3 text-2xl font-semibold tracking-[-0.02em] font-stretch-110% text-ink sm:text-3xl">
+                    {contestData.config.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm text-mute">{contestData.config.rules}</p>
+                  <p className="mt-2 text-xs text-mute">
+                    {new Date(contestData.config.startsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                    {" — "}
+                    {new Date(contestData.config.endsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                    {" · "}
+                    Score = Likes × {contestData.config.likeWeight} + Views × {contestData.config.viewWeight}
+                  </p>
+                </div>
+
+                <div className="space-y-3 rounded-[4px] border border-line bg-mist p-4">
+                  <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-mute uppercase">
+                    <span>
+                      {contestData.phase === "upcoming"
+                        ? "Contest Starts In"
+                        : contestData.phase === "live"
+                          ? "Contest Ends In"
+                          : "Contest Window Complete"}
+                    </span>
+                    <span>{contestData.windowLabel}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    {[
+                      { label: "Days", val: countdown.days },
+                      { label: "Hours", val: countdown.hours },
+                      { label: "Minutes", val: countdown.minutes },
+                      { label: "Seconds", val: countdown.seconds },
+                    ].map((u) => (
+                      <div key={u.label} className="rounded-[3px] border border-line bg-white py-2">
+                        <div className="text-xl font-bold tabular-nums text-ink sm:text-2xl">
+                          {String(u.val).padStart(2, "0")}
+                        </div>
+                        <div className="text-[10px] font-semibold tracking-wider text-mute uppercase">
+                          {u.label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {contestData.phase !== "live" && (
+                    <button
+                      type="button"
+                      disabled
+                      className="h-11 w-full cursor-not-allowed rounded-[3px] border border-line bg-white text-xs font-semibold text-mute"
+                    >
+                      {contestData.phase === "upcoming"
+                        ? `Submissions Open ${new Date(contestData.config.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}`
+                        : "Contest Submissions Closed"}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {contestData && (
-        <div className="mb-8">
-          <FoodStoryContestSection contestData={contestData} />
-        </div>
-      )}
+          {contestData && <FoodStoryContestSection contestData={contestData} />}
 
-      {authLoading || (user && loadingStories && stories.length === 0) ? (
-        <LoadingBlock label="Checking your account…" rows={1} />
-      ) : !user ? (
-        <div className="mx-auto max-w-lg py-6">
-          <EmptyBlock
-            title="Sign in to view & post stories"
-            body="Only signed-in visitors can view posted photos and share moments from the grounds."
-            action={
-              <Link
-                to="/login"
-                className="inline-flex h-11 items-center rounded-[3px] bg-ink px-5 text-sm font-semibold text-white hover:bg-soot"
-              >
-                Sign in to Continue
-              </Link>
-            }
-          />
-        </div>
-      ) : viewMode === "contest" ? (
-        <div className="space-y-6">
           <div className="grid gap-4 rounded-[4px] border border-line bg-white p-5 md:grid-cols-[1.2fr_1fr]">
             <div>
               <p className="text-xs font-bold tracking-widest text-art uppercase">
@@ -1070,6 +1030,23 @@ export function Stories() {
               </section>
             </div>
           )}
+        </div>
+      ) : authLoading || (user && loadingStories && stories.length === 0) ? (
+        <LoadingBlock label="Checking your account…" rows={1} />
+      ) : !user ? (
+        <div className="mx-auto max-w-lg py-6">
+          <EmptyBlock
+            title="Sign in to view & post stories"
+            body="Only signed-in visitors can view posted photos and share moments from the grounds."
+            action={
+              <Link
+                to="/login"
+                className="inline-flex h-11 items-center rounded-[3px] bg-ink px-5 text-sm font-semibold text-white hover:bg-soot"
+              >
+                Sign in to Continue
+              </Link>
+            }
+          />
         </div>
       ) : viewMode === "grid" ? (
         <div className="space-y-6">

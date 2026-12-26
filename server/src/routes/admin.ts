@@ -675,3 +675,70 @@ adminRouter.post("/api/admin/upload-image", async (req, res, next) => {
     next(error);
   }
 });
+
+adminRouter.get("/api/admin/visitors", async (req, res, next) => {
+  try {
+    const search = String(req.query.search ?? "").trim();
+    const method = String(req.query.method ?? "all").trim();
+
+    const conditions = [`p.role = 'user'`];
+    const params: unknown[] = [];
+
+    if (method === "google") {
+      conditions.push(`u.firebase_uid IS NOT NULL`);
+    } else if (method === "mobile") {
+      conditions.push(`u.firebase_uid IS NULL`);
+    }
+
+    if (search) {
+      params.push(`%${search}%`);
+      const idx = params.length;
+      conditions.push(`(p.full_name ILIKE $${idx} OR p.email ILIKE $${idx} OR COALESCE(p.mobile, '') ILIKE $${idx})`);
+    }
+
+    const { rows } = await query(
+      `SELECT p.id, p.full_name, p.email, p.mobile, p.status, p.created_at,
+              (u.firebase_uid IS NOT NULL) AS is_google,
+              (u.email_confirmed_at IS NOT NULL) AS email_verified,
+              (SELECT MAX(rs.created_at) FROM refresh_sessions rs WHERE rs.user_id = p.id) AS last_login_at
+       FROM profiles p
+       JOIN app_users u ON u.id = p.id
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY COALESCE((SELECT MAX(rs.created_at) FROM refresh_sessions rs WHERE rs.user_id = p.id), p.created_at) DESC
+       LIMIT 300`,
+      params,
+    );
+
+    res.json({
+      visitors: rows.map((r) => ({
+        id: r.id,
+        full_name: r.full_name,
+        email: r.email,
+        mobile: r.mobile,
+        status: r.status,
+        auth_method: r.is_google ? "google" : "mobile",
+        email_verified: Boolean(r.email_verified),
+        created_at: r.created_at,
+        last_login_at: r.last_login_at,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminRouter.patch("/api/admin/visitors/:id/status", async (req, res, next) => {
+  try {
+    const body = z.object({ status: z.enum(["active", "suspended"]) }).parse(req.body);
+    const { rows } = await query(
+      `UPDATE profiles SET status = $2, updated_at = now()
+       WHERE id = $1 AND role = 'user'
+       RETURNING id, full_name, email, mobile, status`,
+      [req.params.id, body.status],
+    );
+    if (!rows[0]) throw new HttpError(404, "Visitor account not found.");
+    res.json({ visitor: rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
