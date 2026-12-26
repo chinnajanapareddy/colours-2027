@@ -1,4 +1,4 @@
-import { SparkleIcon, TrophyIcon, XIcon } from "@phosphor-icons/react";
+import { TrophyIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { fetchPublicContest, type PhotoContestData } from "@/lib/stories";
 import { navigate, useLocation } from "@/lib/router";
@@ -77,52 +77,63 @@ export function ContestPopup() {
       role="dialog"
       aria-modal="true"
       aria-label="COLOURS ’27 Food Story Contest"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm animate-[fadeIn_220ms_ease-out]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) dismiss();
       }}
     >
-      <div className="relative flex w-full max-w-md min-h-[380px] max-h-[90svh] flex-col justify-between overflow-y-auto rounded-3xl border border-white/20 bg-[#120d16] text-white shadow-2xl sm:aspect-square">
-        {/* Background festival food photography + Gen-Z gradient overlay */}
-        <img
-          src="/img/biryani.jpg"
-          alt="COLOURS 2027 Food Festival"
-          className="absolute inset-0 h-full w-full object-cover opacity-55"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#120d16] via-[#120d16]/75 to-[#861F35]/55" />
-
-        {/* Close button */}
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Close contest announcement"
-          className="absolute right-3.5 top-3.5 z-10 grid h-9 w-9 place-items-center rounded-full bg-black/50 text-white/90 backdrop-blur-md transition hover:bg-black/75"
-        >
-          <XIcon size={18} weight="bold" />
-        </button>
-
-        {/* Top badge */}
-        <div className="relative z-10 p-5 sm:p-6">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF3B81] to-[#F28C28] px-3 py-1 text-[11px] font-extrabold tracking-wider text-white uppercase shadow-md">
-            <SparkleIcon size={13} weight="fill" />
-            {isLive ? "Live Now · Win Daily Gifts" : "Food Story Contest"}
-          </span>
-          <h2 className="mt-3 text-2xl font-black leading-tight tracking-tight sm:text-3xl">
-            {contest.config.title}
-          </h2>
-          <p className="mt-1.5 text-xs text-white/85 sm:text-sm">
-            Snap your favourite stall dish, tag <span className="font-bold text-[#D4FF3E]">{contest.config.hashtag}</span>, climb the live leaderboard &amp; win daily prizes!
-          </p>
+      <div className="relative flex w-full max-w-md min-h-[380px] max-h-[90svh] flex-col justify-between overflow-y-auto rounded-[4px] border border-line bg-white text-ink shadow-2xl sm:aspect-square">
+        {/* COLOURS 7-strand top strip */}
+        <div className="grid h-1.5 w-full shrink-0 grid-cols-7" aria-hidden="true">
+          <span className="bg-dance" />
+          <span className="bg-food" />
+          <span className="bg-art" />
+          <span className="bg-music" />
+          <span className="bg-sport" />
+          <span className="bg-stage" />
+          <span className="bg-fiesta" />
         </div>
 
-        {/* Bottom Countdown + CTAs */}
-        <div className="relative z-10 space-y-3.5 p-5 sm:p-6">
-          <div className="rounded-2xl border border-white/15 bg-black/55 p-3 backdrop-blur-md">
-            <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold tracking-widest text-[#D4FF3E] uppercase">
-              <span className="inline-flex items-center gap-1">
-                <TrophyIcon size={13} weight="fill" />
-                {isLive ? "Contest Ends In" : "Contest Starts In"}
-              </span>
+        {/* Food photography header */}
+        <div className="relative h-32 w-full shrink-0 overflow-hidden bg-mist sm:h-36">
+          <img
+            src="/img/biryani.jpg"
+            alt="COLOURS 2027 Food Festival"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/20 to-transparent" />
+          <span className="absolute left-4 bottom-3 inline-flex items-center gap-1.5 rounded-[3px] bg-food px-2.5 py-1 text-[11px] font-bold tracking-wider text-ink uppercase">
+            <TrophyIcon size={13} weight="fill" />
+            {isLive ? "Live Now · Daily Gifts" : "Food Story Contest"}
+          </span>
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Close contest announcement"
+            className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-[3px] bg-white/95 text-ink shadow-sm transition hover:bg-white"
+          >
+            <XIcon size={18} weight="bold" />
+          </button>
+        </div>
+
+        {/* Content & Countdown */}
+        <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+          <div>
+            <p className="text-[11px] font-semibold tracking-[0.14em] text-mute uppercase">
+              COLOURS ’27 · Jan 7–9, 2027
+            </p>
+            <h2 className="mt-1 text-2xl leading-tight font-semibold tracking-[-0.02em] font-stretch-110% text-ink">
+              {contest.config.title}
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-mute sm:text-sm">
+              Share your favourite stall dish with{" "}
+              <span className="font-semibold text-ink">{contest.config.hashtag}</span>, climb the live leaderboard &amp; win daily prizes.
+            </p>
+          </div>
+
+          <div className="rounded-[3px] border border-line bg-mist p-3">
+            <div className="mb-2 flex items-center justify-between text-[10px] font-semibold tracking-wider text-mute uppercase">
+              <span>{isLive ? "Contest Ends In" : "Contest Starts In"}</span>
               <span>{contest.windowLabel}</span>
             </div>
             <div className="grid grid-cols-4 gap-2 text-center">
@@ -132,11 +143,11 @@ export function ContestPopup() {
                 { label: "Mins", val: minutes },
                 { label: "Secs", val: seconds },
               ].map((u) => (
-                <div key={u.label} className="rounded-xl bg-white/10 py-1.5">
-                  <div className="text-lg font-black tabular-nums sm:text-xl">
+                <div key={u.label} className="rounded-[3px] border border-line bg-white py-1.5">
+                  <div className="text-lg font-bold tabular-nums text-ink sm:text-xl">
                     {String(u.val).padStart(2, "0")}
                   </div>
-                  <div className="text-[9px] font-semibold tracking-wider text-white/70 uppercase">
+                  <div className="text-[9px] font-semibold tracking-wider text-mute uppercase">
                     {u.label}
                   </div>
                 </div>
@@ -148,14 +159,14 @@ export function ContestPopup() {
             <button
               type="button"
               onClick={handleExplore}
-              className="flex-1 rounded-2xl bg-gradient-to-r from-[#D4FF3E] to-[#9AF024] py-3 text-sm font-black tracking-wide text-[#120d16] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
+              className="h-11 flex-1 rounded-[3px] bg-ink px-4 text-sm font-semibold text-white transition hover:bg-soot"
             >
               LET&apos;S SEE →
             </button>
             <button
               type="button"
               onClick={dismiss}
-              className="rounded-2xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-bold text-white/90 backdrop-blur-sm transition hover:bg-white/20"
+              className="h-11 rounded-[3px] border border-line bg-white px-4 text-xs font-semibold text-ink transition hover:bg-mist"
             >
               Maybe Later
             </button>

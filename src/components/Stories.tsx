@@ -775,21 +775,30 @@ export function Stories() {
       {contestData && contestData.config.active && contestData.phase !== "disabled" && (
         <div
           className={cn(
-            "mb-8 overflow-hidden rounded-2xl border bg-[#140e1a] text-white shadow-lg transition-all duration-500",
-            contestHighlight ? "border-[#D4FF3E] ring-4 ring-[#D4FF3E]/40" : "border-white/15",
+            "mb-8 overflow-hidden rounded-[4px] border bg-white text-ink transition-all duration-500",
+            contestHighlight ? "border-ink ring-2 ring-ink/30" : "border-line",
           )}
         >
+          <div className="grid h-1.5 w-full grid-cols-7" aria-hidden="true">
+            <span className="bg-dance" />
+            <span className="bg-food" />
+            <span className="bg-art" />
+            <span className="bg-music" />
+            <span className="bg-sport" />
+            <span className="bg-stage" />
+            <span className="bg-fiesta" />
+          </div>
           <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.2fr_1fr] lg:items-center">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black tracking-wider uppercase",
+                    "inline-flex items-center gap-1.5 rounded-[3px] px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase",
                     contestData.phase === "live"
-                      ? "bg-[#FF3B81] text-white"
+                      ? "bg-music text-white"
                       : contestData.phase === "upcoming"
-                        ? "bg-[#D4FF3E] text-[#140e1a]"
-                        : "bg-white/20 text-white",
+                        ? "bg-food text-ink"
+                        : "bg-mist text-mute",
                   )}
                 >
                   <TrophyIcon size={13} weight="fill" />
@@ -799,13 +808,13 @@ export function Stories() {
                       ? "Upcoming Food Story Contest"
                       : "Contest Ended"}
                 </span>
-                <span className="font-mono text-xs text-[#D4FF3E]">{contestData.config.hashtag}</span>
+                <span className="font-mono text-xs font-semibold text-art">{contestData.config.hashtag}</span>
               </div>
-              <h3 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
+              <h3 className="mt-3 text-2xl font-semibold tracking-[-0.02em] font-stretch-110% text-ink sm:text-3xl">
                 {contestData.config.title}
               </h3>
-              <p className="mt-1.5 text-sm text-white/80">{contestData.config.rules}</p>
-              <p className="mt-2 text-xs text-white/65">
+              <p className="mt-1.5 text-sm text-mute">{contestData.config.rules}</p>
+              <p className="mt-2 text-xs text-mute">
                 {new Date(contestData.config.startsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
                 {" — "}
                 {new Date(contestData.config.endsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
@@ -814,8 +823,8 @@ export function Stories() {
               </p>
             </div>
 
-            <div className="space-y-3 rounded-2xl border border-white/15 bg-white/5 p-4">
-              <div className="flex items-center justify-between text-[11px] font-bold tracking-widest text-[#D4FF3E] uppercase">
+            <div className="space-y-3 rounded-[4px] border border-line bg-mist p-4">
+              <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-mute uppercase">
                 <span>
                   {contestData.phase === "upcoming"
                     ? "Contest Starts In"
@@ -832,11 +841,11 @@ export function Stories() {
                   { label: "Minutes", val: countdown.minutes },
                   { label: "Seconds", val: countdown.seconds },
                 ].map((u) => (
-                  <div key={u.label} className="rounded-xl bg-black/45 py-2">
-                    <div className="text-xl font-black tabular-nums sm:text-2xl">
+                  <div key={u.label} className="rounded-[3px] border border-line bg-white py-2">
+                    <div className="text-xl font-bold tabular-nums text-ink sm:text-2xl">
                       {String(u.val).padStart(2, "0")}
                     </div>
-                    <div className="text-[10px] font-semibold tracking-wider text-white/70 uppercase">
+                    <div className="text-[10px] font-semibold tracking-wider text-mute uppercase">
                       {u.label}
                     </div>
                   </div>
@@ -847,14 +856,14 @@ export function Stories() {
                   <button
                     type="button"
                     onClick={() => setComposing(true)}
-                    className="w-full rounded-xl bg-gradient-to-r from-[#D4FF3E] to-[#9AF024] py-2.5 text-sm font-black text-[#140e1a] transition hover:brightness-105"
+                    className="h-11 w-full rounded-[3px] bg-ink text-sm font-semibold text-white transition hover:bg-soot"
                   >
                     + Submit Food Story Entry
                   </button>
                 ) : (
                   <Link
                     to="/login"
-                    className="block w-full rounded-xl bg-gradient-to-r from-[#D4FF3E] to-[#9AF024] py-2.5 text-center text-sm font-black text-[#140e1a]"
+                    className="flex h-11 w-full items-center justify-center rounded-[3px] bg-ink text-sm font-semibold text-white hover:bg-soot"
                   >
                     Sign In to Enter Contest
                   </Link>
@@ -863,7 +872,7 @@ export function Stories() {
                 <button
                   type="button"
                   disabled
-                  className="w-full cursor-not-allowed rounded-xl border border-white/20 bg-white/10 py-2.5 text-xs font-bold text-white/75"
+                  className="h-11 w-full cursor-not-allowed rounded-[3px] border border-line bg-white text-xs font-semibold text-mute"
                 >
                   {contestData.phase === "upcoming"
                     ? `Submissions Open ${new Date(contestData.config.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}`
