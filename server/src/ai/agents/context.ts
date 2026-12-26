@@ -489,7 +489,7 @@ export async function loadFestivalContext(): Promise<FestivalContextData> {
     query("SELECT * FROM festival_announcements WHERE active = true ORDER BY pinned DESC"),
   ]);
   const festival = festRes.rows[0];
-  if (!festival || !stallRes.rows.length) {
+  if (!festival) {
       const fallback = loadFallbackRaw();
       festivalCache.set(fallback);
       return fallback;
