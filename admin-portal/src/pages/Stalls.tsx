@@ -10,8 +10,11 @@ const CATEGORY: Record<Stall["main_category"], string> = { food: "Food", games: 
 
 const Options = ({ from }: { from: Record<string, string> }) => Object.entries(from).map(([v, l]) => <option key={v} value={v}>{l}</option>);
 
+const STALL_NUMBERS = Array.from({ length: 152 }, (_, i) => String(i + 1).padStart(3, "0"));
+
 function toForm(s: Stall) {
   return {
+    stallNumber: (s.stall_number ?? "").padStart(3, "0").replace(/^000$/, ""),
     name: s.name,
     vendor: s.vendor,
     tagline: s.tagline,
@@ -91,6 +94,17 @@ function StallEditor({ stall, onClose }: { stall: Stall; onClose: () => void }) 
       </div>
       <form id="stall-form" onSubmit={submit} className="space-y-4">
         <PhotoPicker label="cover" value={form.image} onUploaded={(url) => set("image", url)} className="aspect-video" />
+        <Field label="Stall number (map slot)">
+          <select className="input" value={form.stallNumber} onChange={(e) => set("stallNumber", e.target.value)}>
+            <option value="">Unassigned</option>
+            {form.stallNumber && !STALL_NUMBERS.includes(form.stallNumber) && (
+              <option value={form.stallNumber}>#{form.stallNumber}</option>
+            )}
+            {STALL_NUMBERS.map((n) => (
+              <option key={n} value={n}>Stall #{n}</option>
+            ))}
+          </select>
+        </Field>
         <Field label="Stall name"><input className="input" required minLength={2} maxLength={160} value={form.name} onChange={(e) => set("name", e.target.value)} /></Field>
         <Field label="Vendor"><input className="input" required minLength={2} maxLength={160} value={form.vendor} onChange={(e) => set("vendor", e.target.value)} /></Field>
         <Field label="Tagline"><input className="input" maxLength={240} value={form.tagline} onChange={(e) => set("tagline", e.target.value)} /></Field>
@@ -197,6 +211,24 @@ export function Stalls({ initial }: { initial: string }) {
                   <p className="text-xs text-muted">{owners.length ? `Manager: ${owners.map((m) => m.full_name).join(", ")}` : "No manager assigned"}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    className="input h-9 w-auto py-1 text-xs font-semibold"
+                    aria-label={`Stall number for ${s.name}`}
+                    disabled={isSaving}
+                    value={s.stall_number || ""}
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      void quickUpdate(s, { stallNumber: e.target.value }, `${s.name} assigned to Stall #${e.target.value}.`);
+                    }}
+                  >
+                    <option value="">No #</option>
+                    {s.stall_number && !STALL_NUMBERS.includes(s.stall_number) && (
+                      <option value={s.stall_number}>#{s.stall_number}</option>
+                    )}
+                    {STALL_NUMBERS.map((n) => (
+                      <option key={n} value={n}>#{n}</option>
+                    ))}
+                  </select>
                   <select
                     className="input h-9 w-auto py-1 text-xs"
                     aria-label={`Category for ${s.name}`}

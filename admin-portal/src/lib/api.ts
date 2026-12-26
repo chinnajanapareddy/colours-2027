@@ -73,6 +73,7 @@ export interface Manager {
 
 export type StallPatch = Partial<{
   name: string;
+  stallNumber: string;
   vendor: string;
   tagline: string;
   description: string;

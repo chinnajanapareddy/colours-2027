@@ -345,6 +345,7 @@ adminRouter.patch("/api/admin/stalls/:id", async (req, res, next) => {
   try {
     const body = z.object({
       name: z.string().min(2).max(160).optional(),
+      stallNumber: z.string().regex(/^\d{1,3}$/).optional(),
       vendor: z.string().min(2).max(160).optional(),
       mainCategory: z.enum(["food", "games", "unassigned"]).optional(),
       subcategoryId: z.string().nullable().optional(),
@@ -381,6 +382,7 @@ adminRouter.patch("/api/admin/stalls/:id", async (req, res, next) => {
     const stallNumber = existing?.stall_number ?? req.params.id.match(/(\d{3})$/)?.[1];
     const patch: Record<string, unknown> = {};
     if (body.name !== undefined) patch.name = body.name;
+    if (body.stallNumber !== undefined) patch.stall_number = body.stallNumber.padStart(3, "0");
     if (body.vendor !== undefined) patch.vendor = body.vendor;
     if (body.mainCategory !== undefined) patch.main_category = body.mainCategory;
     if (body.subcategoryId !== undefined) patch.subcategory_id = body.subcategoryId;

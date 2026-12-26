@@ -63,6 +63,10 @@ export default function OffersPage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {offers.map((offer) => {
               const stall = stallsById.get(offer.stallId);
+              const stallNumber = stall?.stallNumber || offer.stallId.match(/(\d{1,3})$/)?.[1]?.padStart(3, "0") || "";
+              const mapHref = stallNumber
+                ? `/map?location=${encodeURIComponent(offer.stallId)}&stall=${encodeURIComponent(stallNumber)}`
+                : `/map?location=${encodeURIComponent(offer.stallId)}`;
               const pct =
                 offer.originalPrice > 0
                   ? Math.round(((offer.originalPrice - offer.offerPrice) / offer.originalPrice) * 100)
@@ -82,10 +86,17 @@ export default function OffersPage() {
                   </div>
 
                   <div className="flex flex-1 flex-col p-5">
-                    <h2 className="text-xl font-semibold leading-snug">{offer.title}</h2>
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="text-xl font-semibold leading-snug">{offer.title}</h2>
+                      {stallNumber && (
+                        <span className="shrink-0 rounded-[3px] border border-line bg-mist px-2 py-0.5 font-mono text-xs font-bold text-ink">
+                          Stall #{stallNumber}
+                        </span>
+                      )}
+                    </div>
                     {stall && (
                       <p className="mt-1 text-xs font-semibold text-art">
-                        {stall.name} · Stall #{stall.stallNumber}
+                        {stall.name} · Stall #{stallNumber || stall.stallNumber}
                       </p>
                     )}
                     <p className="mt-2 line-clamp-2 text-sm text-mute">{offer.description}</p>
@@ -108,10 +119,10 @@ export default function OffersPage() {
                         View Stall
                       </Link>
                       <Link
-                        to={`/map?location=${encodeURIComponent(offer.stallId)}`}
+                        to={mapHref}
                         className="inline-flex h-11 items-center gap-1.5 rounded-[3px] border border-ink/25 px-3.5 text-sm font-semibold text-ink hover:border-ink"
                       >
-                        <MapPinIcon size={16} weight="bold" /> Map
+                        <MapPinIcon size={16} weight="bold" /> {stallNumber ? `Map #${stallNumber}` : "Map"}
                       </Link>
                       <button
                         type="button"

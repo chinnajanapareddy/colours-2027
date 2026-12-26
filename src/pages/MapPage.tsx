@@ -25,6 +25,7 @@ export default function MapPage() {
   const [mapLoading, setMapLoading] = useState(false);
 
   const requestedLocation = query.get("location");
+  const requestedStall = query.get("stall") || query.get("number") || query.get("stallNumber");
   const requestedSection = query.get("section") as MapSection | null;
   const eventId = query.get("event");
   const linkedEvent = eventId
@@ -32,12 +33,45 @@ export default function MapPage() {
     : undefined;
   const verifiedEventLocation =
     linkedEvent?.venue.trim().toLocaleLowerCase() === "main entrance" ? "main" : undefined;
-  const locationId = requestedLocation ?? (eventId ? verifiedEventLocation ?? "__unmapped-event__" : null);
+
+  const resolvedLocationId = useMemo(() => {
+    const raw = requestedLocation || requestedStall;
+    if (!raw) return eventId ? verifiedEventLocation ?? "__unmapped-event__" : null;
+
+    const trimmed = raw.trim();
+    const numericCandidate = trimmed.replace(/^#/, "");
+    const matchedStall = bundle?.stalls.find(
+      (s) =>
+        s.id === trimmed ||
+        s.slotId === trimmed ||
+        s.stallNumber === numericCandidate.padStart(3, "0") ||
+        (s.stallNumber && Number(s.stallNumber) === Number(numericCandidate) && /^\d+$/.test(numericCandidate)),
+    );
+
+    if (matchedStall) {
+      const n = parseInt(matchedStall.stallNumber || matchedStall.id.replace(/\D+/g, ""), 10);
+      if (Number.isFinite(n) && n >= 1 && n <= 112) {
+        return `stall-${n}`;
+      }
+    }
+
+    const stallMatch = trimmed.match(/^(?:stall-)?0*(\d+)$/i);
+    if (stallMatch) {
+      const n = parseInt(stallMatch[1], 10);
+      if (Number.isFinite(n) && n >= 1 && n <= 112) {
+        return `stall-${n}`;
+      }
+    }
+
+    return trimmed;
+  }, [bundle?.stalls, eventId, requestedLocation, requestedStall, verifiedEventLocation]);
+
+  const locationId = resolvedLocationId;
 
   const initialSection: MapSection =
     requestedSection === "food" || requestedSection === "overall" || requestedSection === "facilities"
       ? requestedSection
-      : requestedLocation || verifiedEventLocation
+      : requestedLocation || requestedStall || verifiedEventLocation
         ? "food"
         : eventId
           ? "overall"
@@ -48,12 +82,12 @@ export default function MapPage() {
   useEffect(() => {
     if (requestedSection === "food" || requestedSection === "overall" || requestedSection === "facilities") {
       setSection(requestedSection);
-    } else if (requestedLocation || verifiedEventLocation) {
+    } else if (requestedLocation || requestedStall || verifiedEventLocation) {
       setSection("food");
     } else if (eventId) {
       setSection("overall");
     }
-  }, [requestedSection, requestedLocation, verifiedEventLocation, eventId]);
+  }, [requestedSection, requestedLocation, requestedStall, verifiedEventLocation, eventId]);
 
   useEffect(() => {
     if (section !== "facilities" || mapData) return;
@@ -85,10 +119,9 @@ export default function MapPage() {
     const stallsById = new Map(bundle.stalls.map((s) => [s.id, s]));
     const categories = bundle.categories;
 
-    for (const [arenaNumber, officialId] of ARENA_STALL_TO_RECORD_ID) {
-      if (arenaNumber < 1 || arenaNumber > 112) continue;
-      const stall = stallsById.get(officialId);
-      if (!stall || stall.allocationStatus !== "confirmed" || (stall.status && stall.status !== "active")) continue;
+    const addRecord = (arenaNumber: number, stall: (typeof bundle.stalls)[number]) => {
+      if (arenaNumber < 1 || arenaNumber > 112) return;
+      if (stall.allocationStatus !== "confirmed" || (stall.status && stall.status !== "active")) return;
 
       const category = categories.find((item) => stall.categoryIds.includes(item.id));
       records.set(arenaNumber, {
@@ -109,6 +142,18 @@ export default function MapPage() {
           )
           .map(({ id, title, offerPrice, originalPrice }) => ({ id, title, offerPrice, originalPrice })),
       });
+    };
+
+    for (const stall of bundle.stalls) {
+      const n = parseInt(stall.stallNumber || "", 10);
+      if (Number.isFinite(n) && n >= 1 && n <= 112) {
+        addRecord(n, stall);
+      }
+    }
+
+    for (const [arenaNumber, officialId] of ARENA_STALL_TO_RECORD_ID) {
+      const stall = stallsById.get(officialId);
+      if (stall) addRecord(arenaNumber, stall);
     }
     return records;
   }, [bundle]);
