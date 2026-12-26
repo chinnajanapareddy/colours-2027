@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import adityaLogo from "@/assets/aditya-logo.png";
 import { useApp } from "@/lib/appContext";
 import { Link, useLocation } from "@/lib/router";
+import { fetchPublicContest, type ContestPhase } from "@/lib/stories";
 import { cn } from "@/utils/cn";
 import { Wordmark } from "./Glyph";
 
@@ -31,6 +32,13 @@ export function Nav() {
   const { path } = useLocation();
   const { user, draftItems } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [contestPhase, setContestPhase] = useState<ContestPhase>("upcoming");
+
+  useEffect(() => {
+    fetchPublicContest()
+      .then((d) => setContestPhase(d.phase))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -73,11 +81,23 @@ export function Nav() {
                       to={item.to}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "block py-2 font-medium transition-[font-stretch,color] duration-300",
+                        "inline-flex items-center gap-1.5 py-2 font-medium transition-[font-stretch,color] duration-300",
                         active ? "text-ink font-semibold font-stretch-125%" : "text-mute font-stretch-90% hover:text-ink",
                       )}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      {item.to === "/stories" && (contestPhase === "live" || contestPhase === "upcoming") && (
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[9px] font-black tracking-wider uppercase",
+                            contestPhase === "live"
+                              ? "bg-[#FF3B81] text-white animate-pulse"
+                              : "bg-[#D4FF3E] text-[#120d16]",
+                          )}
+                        >
+                          {contestPhase === "live" ? "Live" : "Contest"}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

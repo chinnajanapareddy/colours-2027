@@ -10,8 +10,14 @@ export interface Story {
   /** Milliseconds since the epoch. */
   at: number;
   place?: PlaceId;
-  /** Original uploaded photo URL or sample photo URL. */
+  /** Original uploaded photo/video URL or sample photo URL. */
   src?: string;
+  mediaType?: "image" | "video";
+  stallId?: string;
+  stallName?: string;
+  foodItem?: string;
+  contestEntry?: boolean;
+  contestTag?: string;
   /** Sample posts use a stock photograph instead. */
   stock?: number;
   alt?: string;
@@ -90,35 +96,52 @@ export const setLovedId = (id: string, loved: boolean) => {
   );
 };
 
-export function resolvePhotoMimeType(file: File): "image/jpeg" | "image/png" | "image/webp" | null {
+export type SupportedStoryMime =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp"
+  | "video/mp4"
+  | "video/webm";
+
+export function resolveStoryMediaType(file: File): SupportedStoryMime | null {
   const mime = file.type.toLowerCase();
   if (mime === "image/jpeg" || mime === "image/jpg") return "image/jpeg";
   if (mime === "image/png") return "image/png";
   if (mime === "image/webp") return "image/webp";
+  if (mime === "video/mp4") return "video/mp4";
+  if (mime === "video/webm") return "video/webm";
 
   const ext = file.name.split(".").pop()?.toLowerCase();
   if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
   if (ext === "png") return "image/png";
   if (ext === "webp") return "image/webp";
+  if (ext === "mp4") return "video/mp4";
+  if (ext === "webm") return "video/webm";
+  return null;
+}
+
+export function resolvePhotoMimeType(file: File): "image/jpeg" | "image/png" | "image/webp" | null {
+  const t = resolveStoryMediaType(file);
+  if (t === "image/jpeg" || t === "image/png" || t === "image/webp") return t;
   return null;
 }
 
 /**
- * Streams any original JPG, JPEG, PNG, or WEBP photo in 2 MB binary chunks
- * with no file-size limit and zero quality-reducing compression.
+ * Streams any original photo (JPG, JPEG, PNG, WEBP) or short video (MP4, WEBM)
+ * in 2 MB binary chunks.
  */
-export async function uploadStoryPhotoChunked(
+export async function uploadStoryMediaChunked(
   file: File,
   onProgress?: (percent: number) => void,
-): Promise<string> {
-  const contentType = resolvePhotoMimeType(file);
+): Promise<{ url: string; mediaType: "image" | "video" }> {
+  const contentType = resolveStoryMediaType(file);
   if (!contentType) {
-    throw new Error("Only JPG, JPEG, PNG, and WEBP photos are allowed.");
+    throw new Error("Only JPG, PNG, WEBP photos or MP4, WEBM short videos are allowed.");
   }
 
   const session = getStoredSession();
   if (!session?.access_token) {
-    throw new Error("Please sign in to upload a photo.");
+    throw new Error("Please sign in to upload your food story.");
   }
 
   const init = await apiRequest<{ uploadId: string; chunkSizeBytes: number }>("/api/stories/upload/init", {
@@ -149,11 +172,10 @@ export async function uploadStoryPhotoChunked(
     try {
       res = await sendChunk(activeToken);
     } catch {
-      // Retry once on transient mobile network drop
       try {
         res = await sendChunk(activeToken);
       } catch {
-        throw new Error("Network error while uploading photo chunk. Please check your connection and try again.");
+        throw new Error("Network error while uploading media chunk. Please check your connection and try again.");
       }
     }
 
@@ -173,11 +195,20 @@ export async function uploadStoryPhotoChunked(
     onProgress?.(Math.round((offset / totalBytes) * 100));
   }
 
-  const done = await apiRequest<{ url: string }>(`/api/stories/upload/complete/${init.uploadId}`, {
+  return apiRequest<{ url: string; mediaType: "image" | "video" }>(`/api/stories/upload/complete/${init.uploadId}`, {
     method: "POST",
   });
-  return done.url;
 }
+
+export async function uploadStoryPhotoChunked(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<string> {
+  const res = await uploadStoryMediaChunked(file, onProgress);
+  return res.url;
+}
+
+export type ContestPhase = "upcoming" | "live" | "ended" | "disabled";
 
 export interface ContestLeaderEntry {
   rank: number;
@@ -186,8 +217,14 @@ export interface ContestLeaderEntry {
   text: string;
   strand: StrandId;
   src: string | null;
+  mediaType?: "image" | "video";
+  stallId?: string;
+  stallName?: string;
+  foodItem?: string;
+  contestTag?: string;
   views: number;
   loves: number;
+  score: number;
   at: number;
 }
 
@@ -197,14 +234,20 @@ export interface ContestWinnerRecord {
   story_id: string | null;
   author_name: string;
   image_url: string | null;
+  media_type?: "image" | "video";
+  stall_name?: string | null;
+  food_item?: string | null;
   caption: string;
   loves: number;
+  views?: number;
+  score?: number;
   prize: string;
   verified_at: string;
 }
 
 export interface PhotoContestData {
   contestDate: string;
+  phase: ContestPhase;
   windowLabel: string;
   config: {
     title: string;
@@ -213,14 +256,24 @@ export interface PhotoContestData {
     prize3: string;
     rules: string;
     active: boolean;
+    startsAt: string;
+    endsAt: string;
+    hashtag: string;
+    likeWeight: number;
+    viewWeight: number;
+    dailyWindows: Array<{ day: number; date: string; label: string }>;
   };
   leadingNow: ContestLeaderEntry[];
   todaysWinners: ContestWinnerRecord[];
   pastWinners: ContestWinnerRecord[];
 }
 
+export async function fetchPublicContest(): Promise<PhotoContestData> {
+  return apiRequest<PhotoContestData>("/api/stories/contest/public");
+}
+
 export async function fetchPhotoContest(): Promise<PhotoContestData> {
-  return apiRequest<PhotoContestData>("/api/stories/contest");
+  return apiRequest<PhotoContestData>("/api/stories/contest/public");
 }
 
 export async function fetchStories(): Promise<Story[]> {
@@ -230,7 +283,7 @@ export async function fetchStories(): Promise<Story[]> {
 
   const res = await apiRequest<{ stories: Story[] }>("/api/stories");
   const remote = res.stories
-    .filter((s) => now - s.at < LIFETIME)
+    .filter((s) => s.contestEntry || now - s.at < LIFETIME)
     .map((s) => ({
       ...s,
       mine: Boolean(s.mine) || mineIds.includes(s.id),
@@ -245,6 +298,12 @@ export async function createRemoteStory(input: {
   strand: StrandId;
   place?: PlaceId;
   imageUrl?: string;
+  mediaType?: "image" | "video";
+  stallId?: string;
+  stallName?: string;
+  foodItem?: string;
+  contestEntry?: boolean;
+  contestTag?: string;
 }): Promise<Story> {
   const res = await apiRequest<{ story: Story }>("/api/stories", {
     method: "POST",
@@ -254,10 +313,28 @@ export async function createRemoteStory(input: {
   return { ...res.story, mine: true, loved: false };
 }
 
+function getViewerId(): string {
+  const key = "colours27.viewerId";
+  try {
+    let existing = localStorage.getItem(key);
+    if (!existing || !/^[a-zA-Z0-9_-]{12,64}$/.test(existing)) {
+      existing = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+      localStorage.setItem(key, existing);
+    }
+    return existing;
+  } catch {
+    return "";
+  }
+}
+
 export async function incrementRemoteView(id: string): Promise<void> {
   if (id.startsWith("seed-")) return;
+  const viewerId = getViewerId();
   await apiRequest<{ ok: boolean }>(`/api/stories/${encodeURIComponent(id)}/view`, {
     method: "POST",
+    headers: viewerId ? { "x-viewer-id": viewerId } : undefined,
   }).catch(() => {});
 }
 

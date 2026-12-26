@@ -6,6 +6,7 @@ import path from "node:path";
 import { env } from "./config/env.js";
 import { optionalAuth } from "./middleware/auth.js";
 import { errorHandler } from "./middleware/error.js";
+import { adminContestRouter } from "./routes/adminContest.js";
 import { adminOnboardingRouter } from "./routes/adminOnboarding.js";
 import { adminRouter } from "./routes/admin.js";
 import { adminAuthRouter } from "./routes/adminAuth.js";
@@ -76,6 +77,7 @@ export function createApp() {
   app.use(managersRouter);
   app.use(storiesRouter);
   app.use(adminAuthRouter);
+  app.use(adminContestRouter);
   app.use(adminOnboardingRouter);
   app.use(adminRouter);
   app.use(userRouter);

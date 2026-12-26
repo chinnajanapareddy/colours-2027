@@ -1,9 +1,10 @@
-import { ArrowsClockwiseIcon, ClipboardTextIcon, ForkKnifeIcon, HouseIcon, SignOutIcon, StorefrontIcon, TagIcon, UsersIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, ClipboardTextIcon, ForkKnifeIcon, HouseIcon, SignOutIcon, StorefrontIcon, TagIcon, TrophyIcon, UsersIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import type { AdminProfile } from "../lib/session";
 import { useStore } from "../lib/store";
 import { ThemeToggleButton } from "../lib/theme";
 import { Dashboard } from "../pages/Dashboard";
+import { FoodStoryContest } from "../pages/FoodStoryContest";
 import { Managers } from "../pages/Managers";
 import { Menu } from "../pages/Menu";
 import { Offers } from "../pages/Offers";
@@ -14,6 +15,7 @@ import { Button, Overlays, cx } from "./ui";
 const NAV = [
   ["dashboard", "Dashboard", HouseIcon],
   ["onboarding", "Stall Onboarding", ClipboardTextIcon],
+  ["contest", "Story Contest", TrophyIcon],
   ["managers", "Managers", UsersIcon],
   ["stalls", "Stalls", StorefrontIcon],
   ["offers", "Offers", TagIcon],
@@ -101,6 +103,7 @@ export function Shell({ profile, signOut }: { profile: AdminProfile; signOut: ()
           <div key={route} className="page">
             {route === "dashboard" && <Dashboard />}
             {route === "onboarding" && <StallOnboarding />}
+            {route === "contest" && <FoodStoryContest />}
             {route === "managers" && <Managers key={arg} openId={arg} />}
             {route === "stalls" && <Stalls key={arg} initial={arg} />}
             {route === "offers" && <Offers />}

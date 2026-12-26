@@ -1,3 +1,4 @@
+import { ContestPopup } from "@/components/ContestPopup";
 import { Footer } from "@/components/Footer";
 import { Games } from "@/components/games/Games";
 import { Intro } from "@/components/Intro";
@@ -73,6 +74,7 @@ export default function App() {
       <FestivalProvider>
         <div className="flex min-h-screen flex-col bg-white text-ink">
           <Intro />
+          <ContestPopup />
           <Nav />
           <main className="flex-1 pb-20 lg:pb-0">
             <Routes />

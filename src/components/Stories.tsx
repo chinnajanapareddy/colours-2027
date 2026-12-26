@@ -7,20 +7,21 @@ import { useFestival } from "@/lib/festival";
 import {
   createRemoteStory,
   deleteRemoteStory,
-  fetchPhotoContest,
+  fetchPublicContest,
   fetchStories,
   incrementRemoteView,
   readSeen,
-  resolvePhotoMimeType,
+  resolveStoryMediaType,
   seedStories,
   setLovedId,
   timeAgo,
   toggleRemoteLove,
-  uploadStoryPhotoChunked,
+  uploadStoryMediaChunked,
   writeSeen,
   type PhotoContestData,
   type Story,
 } from "@/lib/stories";
+import { useCountdown } from "./ContestPopup";
 import { cn } from "@/utils/cn";
 import { EmptyBlock, LoadingBlock } from "./StatusViews";
 import { Sheet, Title } from "./ui";
@@ -44,14 +45,26 @@ function Frame({ story, eager }: { story: Story; eager: boolean }) {
       onDragStart={(e) => e.preventDefault()}
     >
       {src || poster ? (
-        <img
-          src={src ?? poster}
-          alt={story.alt ?? (story.text || "COLOURS 2027 festival photo")}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          draggable={false}
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-        />
+        story.mediaType === "video" && src ? (
+          <video
+            src={src}
+            autoPlay
+            muted
+            loop
+            playsInline
+            controls
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <img
+            src={src ?? poster}
+            alt={story.alt ?? (story.text || "COLOURS 2027 festival photo")}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            draggable={false}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          />
+        )
       ) : (
         <span className="absolute inset-x-2 top-8 bottom-24 opacity-30 [--sw:26px]" aria-hidden="true">
           <span className="block h-full w-full">
@@ -85,23 +98,36 @@ function Compose({
   open,
   onClose,
   onPosted,
+  contestLive,
+  contestHashtag,
 }: {
   open: boolean;
   onClose: () => void;
   onPosted: (story: Story) => void;
+  contestLive: boolean;
+  contestHashtag: string;
 }) {
   const { showToast } = useApp();
+  const { stalls } = useFestival();
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [strand, setStrand] = useState<StrandId>("food");
   const [place, setPlace] = useState<PlaceId | "">("");
+  const [stallId, setStallId] = useState("");
+  const [foodItem, setFoodItem] = useState("");
+  const [contestEntry, setContestEntry] = useState(contestLive);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedIsVideo, setSelectedIsVideo] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [composeError, setComposeError] = useState<string | null>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setContestEntry(contestLive);
+  }, [contestLive]);
 
   useEffect(() => {
     return () => {
@@ -112,18 +138,21 @@ function Compose({
   const handleFileSelected = (file: File | undefined) => {
     if (!file) return;
     setComposeError(null);
-    if (!resolvePhotoMimeType(file)) {
-      setComposeError("Only JPG, JPEG, PNG, and WEBP photos are supported.");
+    const mime = resolveStoryMediaType(file);
+    if (!mime) {
+      setComposeError("Only JPG, PNG, WEBP photos or MP4, WEBM short videos are supported.");
       return;
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setSelectedFile(file);
+    setSelectedIsVideo(mime.startsWith("video/"));
     setPreviewUrl(URL.createObjectURL(file));
   };
 
   const clearPhoto = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setSelectedFile(null);
+    setSelectedIsVideo(false);
     setPreviewUrl(null);
   };
 
@@ -131,7 +160,11 @@ function Compose({
     if (busy) return;
     setComposeError(null);
     if (!text.trim() && !selectedFile) {
-      setComposeError("Write a line or select a photo before posting.");
+      setComposeError("Write a caption or select a photo/video before posting.");
+      return;
+    }
+    if (contestEntry && !selectedFile) {
+      setComposeError("Food Story Contest entries require a food photo or short video.");
       return;
     }
 
@@ -139,22 +172,33 @@ function Compose({
     setUploadPct(selectedFile ? 0 : null);
     try {
       let imageUrl: string | undefined;
+      let mediaType: "image" | "video" = "image";
       if (selectedFile) {
-        imageUrl = await uploadStoryPhotoChunked(selectedFile, (pct) => setUploadPct(pct));
+        const uploaded = await uploadStoryMediaChunked(selectedFile, (pct) => setUploadPct(pct));
+        imageUrl = uploaded.url;
+        mediaType = uploaded.mediaType;
       }
+      const chosenStall = stalls.find((s) => s.id === stallId);
       const created = await createRemoteStory({
         name: name.trim() || "Guest",
         text: text.trim(),
         strand,
         place: place || undefined,
         imageUrl,
+        mediaType,
+        stallId: chosenStall?.id || undefined,
+        stallName: chosenStall?.name || undefined,
+        foodItem: foodItem.trim() || undefined,
+        contestEntry,
+        contestTag: contestEntry ? contestHashtag : undefined,
       });
       onPosted(created);
       setText("");
+      setFoodItem("");
       clearPhoto();
       setUploadPct(null);
       onClose();
-      showToast("Posted! Your photo is now first in the feed.");
+      showToast(contestEntry ? "Contest entry posted! Good luck!" : "Posted! Your story is now live.");
     } catch (err) {
       setComposeError(err instanceof Error ? err.message : "Could not upload story. Please try again.");
     } finally {
@@ -234,7 +278,7 @@ function Compose({
           <input
             ref={galleryInput}
             type="file"
-            accept="image/jpeg,image/jpg,image/png,image/webp"
+            accept="image/jpeg,image/jpg,image/png,image/webp,video/mp4,video/webm"
             className="hidden"
             onChange={(e) => {
               handleFileSelected(e.target.files?.[0]);
@@ -244,7 +288,7 @@ function Compose({
           <input
             ref={cameraInput}
             type="file"
-            accept="image/jpeg,image/jpg,image/png,image/webp"
+            accept="image/jpeg,image/jpg,image/png,image/webp,video/mp4,video/webm"
             capture="environment"
             className="hidden"
             onChange={(e) => {
@@ -259,7 +303,7 @@ function Compose({
             className="inline-flex h-12 items-center gap-2 rounded-[3px] border border-ink/25 px-4 text-sm font-semibold hover:border-ink disabled:opacity-50"
           >
             <ImageIcon size={18} weight="bold" />
-            <span>{selectedFile ? "Change photo" : "Choose photo"}</span>
+            <span>{selectedFile ? "Change media" : "Photo / Video"}</span>
           </button>
           <button
             type="button"
@@ -268,7 +312,7 @@ function Compose({
             className="inline-flex h-12 items-center gap-2 rounded-[3px] border border-ink/25 px-4 text-sm font-semibold hover:border-ink disabled:opacity-50"
           >
             <CameraIcon size={18} weight="bold" />
-            <span>Take photo</span>
+            <span>Camera</span>
           </button>
           {previewUrl && (
             <>
@@ -280,10 +324,57 @@ function Compose({
               >
                 Remove
               </button>
-              <img src={previewUrl} alt="Selected preview" className="h-12 w-12 rounded-[3px] object-cover" />
+              {selectedIsVideo ? (
+                <video src={previewUrl} muted playsInline className="h-12 w-12 rounded-[3px] object-cover" />
+              ) : (
+                <img src={previewUrl} alt="Selected preview" className="h-12 w-12 rounded-[3px] object-cover" />
+              )}
             </>
           )}
         </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-[0.9375rem] font-semibold">Food Stall</span>
+            <select
+              value={stallId}
+              onChange={(e) => setStallId(e.target.value)}
+              className="mt-1.5 h-11 w-full rounded-[3px] border border-line px-3 text-sm outline-offset-2 outline-ink"
+            >
+              <option value="">Select stall (optional)</option>
+              {stalls.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.stall_number ? `#${st.stall_number} · ` : ""}{st.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-[0.9375rem] font-semibold">Food Item</span>
+            <input
+              value={foodItem}
+              onChange={(e) => setFoodItem(e.target.value)}
+              maxLength={80}
+              placeholder="e.g., Dum Biryani"
+              className="mt-1.5 h-11 w-full rounded-[3px] border border-line px-3 text-sm outline-offset-2 outline-ink"
+            />
+          </label>
+        </div>
+
+        {contestLive && (
+          <label className="mt-4 flex cursor-pointer items-center justify-between gap-3 rounded-[4px] border border-[#FF3B81]/30 bg-[#FF3B81]/5 p-3">
+            <div>
+              <p className="text-sm font-bold text-ink">Enter Food Story Contest</p>
+              <p className="text-xs text-mute">Includes official tag {contestHashtag}</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={contestEntry}
+              onChange={(e) => setContestEntry(e.target.checked)}
+              className="h-5 w-5 accent-[#861F35]"
+            />
+          </label>
+        )}
 
         {busy && uploadPct !== null && (
           <div className="mt-4">
@@ -429,14 +520,18 @@ export function Stories() {
   const [viewMode, setViewMode] = useState<"grid" | "swipe" | "contest">("grid");
   const [contestData, setContestData] = useState<PhotoContestData | null>(null);
   const [contestLoading, setContestLoading] = useState(false);
+  const [contestHighlight, setContestHighlight] = useState(false);
   const [index, setIndex] = useState(0);
   const feed = useRef<HTMLDivElement>(null);
 
+  const countdownTarget =
+    contestData?.phase === "upcoming" ? contestData.config.startsAt : contestData?.config.endsAt;
+  const countdown = useCountdown(countdownTarget);
+
   useEffect(() => {
-    if (!user || viewMode !== "contest") return;
     let active = true;
     setContestLoading(true);
-    fetchPhotoContest()
+    fetchPublicContest()
       .then((res) => {
         if (active) setContestData(res);
       })
@@ -447,7 +542,18 @@ export function Stories() {
     return () => {
       active = false;
     };
-  }, [user, viewMode]);
+  }, [viewMode]);
+
+  useEffect(() => {
+    const onFocusContest = () => {
+      setViewMode("contest");
+      setContestHighlight(true);
+      document.getElementById("stories")?.scrollIntoView({ behavior: "smooth" });
+      window.setTimeout(() => setContestHighlight(false), 2600);
+    };
+    window.addEventListener("colours-focus-contest", onFocusContest);
+    return () => window.removeEventListener("colours-focus-contest", onFocusContest);
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -666,6 +772,109 @@ export function Stories() {
         )}
       </div>
 
+      {contestData && contestData.config.active && contestData.phase !== "disabled" && (
+        <div
+          className={cn(
+            "mb-8 overflow-hidden rounded-2xl border bg-[#140e1a] text-white shadow-lg transition-all duration-500",
+            contestHighlight ? "border-[#D4FF3E] ring-4 ring-[#D4FF3E]/40" : "border-white/15",
+          )}
+        >
+          <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black tracking-wider uppercase",
+                    contestData.phase === "live"
+                      ? "bg-[#FF3B81] text-white"
+                      : contestData.phase === "upcoming"
+                        ? "bg-[#D4FF3E] text-[#140e1a]"
+                        : "bg-white/20 text-white",
+                  )}
+                >
+                  <TrophyIcon size={13} weight="fill" />
+                  {contestData.phase === "live"
+                    ? "Contest Live Now"
+                    : contestData.phase === "upcoming"
+                      ? "Upcoming Food Story Contest"
+                      : "Contest Ended"}
+                </span>
+                <span className="font-mono text-xs text-[#D4FF3E]">{contestData.config.hashtag}</span>
+              </div>
+              <h3 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
+                {contestData.config.title}
+              </h3>
+              <p className="mt-1.5 text-sm text-white/80">{contestData.config.rules}</p>
+              <p className="mt-2 text-xs text-white/65">
+                {new Date(contestData.config.startsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                {" — "}
+                {new Date(contestData.config.endsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                {" · "}
+                Score = Likes × {contestData.config.likeWeight} + Views × {contestData.config.viewWeight}
+              </p>
+            </div>
+
+            <div className="space-y-3 rounded-2xl border border-white/15 bg-white/5 p-4">
+              <div className="flex items-center justify-between text-[11px] font-bold tracking-widest text-[#D4FF3E] uppercase">
+                <span>
+                  {contestData.phase === "upcoming"
+                    ? "Contest Starts In"
+                    : contestData.phase === "live"
+                      ? "Contest Ends In"
+                      : "Contest Window Complete"}
+                </span>
+                <span>{contestData.windowLabel}</span>
+              </div>
+              <div className="grid grid-cols-4 gap-2 text-center">
+                {[
+                  { label: "Days", val: countdown.days },
+                  { label: "Hours", val: countdown.hours },
+                  { label: "Minutes", val: countdown.minutes },
+                  { label: "Seconds", val: countdown.seconds },
+                ].map((u) => (
+                  <div key={u.label} className="rounded-xl bg-black/45 py-2">
+                    <div className="text-xl font-black tabular-nums sm:text-2xl">
+                      {String(u.val).padStart(2, "0")}
+                    </div>
+                    <div className="text-[10px] font-semibold tracking-wider text-white/70 uppercase">
+                      {u.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {contestData.phase === "live" ? (
+                user ? (
+                  <button
+                    type="button"
+                    onClick={() => setComposing(true)}
+                    className="w-full rounded-xl bg-gradient-to-r from-[#D4FF3E] to-[#9AF024] py-2.5 text-sm font-black text-[#140e1a] transition hover:brightness-105"
+                  >
+                    + Submit Food Story Entry
+                  </button>
+                ) : (
+                  <Link
+                    to="/login"
+                    className="block w-full rounded-xl bg-gradient-to-r from-[#D4FF3E] to-[#9AF024] py-2.5 text-center text-sm font-black text-[#140e1a]"
+                  >
+                    Sign In to Enter Contest
+                  </Link>
+                )
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full cursor-not-allowed rounded-xl border border-white/20 bg-white/10 py-2.5 text-xs font-bold text-white/75"
+                >
+                  {contestData.phase === "upcoming"
+                    ? `Submissions Open ${new Date(contestData.config.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}`
+                    : "Contest Submissions Closed"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {authLoading || (user && loadingStories && stories.length === 0) ? (
         <LoadingBlock label="Checking your account…" rows={1} />
       ) : !user ? (
@@ -744,12 +953,14 @@ export function Stories() {
                         )}
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-ink">{entry.name}</p>
-                          <p className="truncate text-xs text-mute">{entry.text || "Photo entry"}</p>
+                          <p className="truncate text-xs text-mute">
+                            {entry.stallName ? `${entry.stallName} · ` : ""}{entry.foodItem || entry.text || "Food entry"}
+                          </p>
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-music">
-                          <HeartIcon size={13} weight="fill" />
-                          {entry.loves}
-                        </span>
+                        <div className="shrink-0 text-right text-xs">
+                          <div className="font-bold text-ink">{entry.score} pts</div>
+                          <div className="text-[11px] text-mute">{entry.loves} ♥ · {entry.views} 👁</div>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -765,18 +976,33 @@ export function Stories() {
                   <span className="rounded-full bg-sport/10 px-2.5 py-0.5 text-[11px] font-semibold text-sport">Final Verified</span>
                 </div>
                 {contestData?.todaysWinners.length ? (
-                  <ul className="mt-3 divide-y divide-line">
+                  <ul className="mt-3 space-y-3">
                     {contestData.todaysWinners.map((w) => (
-                      <li key={`${w.contest_date}-${w.rank}`} className="flex items-center gap-3 py-2.5">
-                        <span className="text-base">{w.rank === 1 ? "🥇" : w.rank === 2 ? "🥈" : "🥉"}</span>
+                      <li key={`${w.contest_date}-${w.rank}`} className="flex items-start gap-3 rounded-[4px] border border-line bg-mist/40 p-3">
+                        <span className="text-lg leading-none">{w.rank === 1 ? "🥇" : w.rank === 2 ? "🥈" : "🥉"}</span>
                         {w.image_url && (
-                          <img src={w.image_url} alt={w.caption || w.author_name} loading="lazy" className="size-11 shrink-0 rounded-[3px] object-cover" />
+                          w.media_type === "video" ? (
+                            <video src={w.image_url} muted playsInline loop className="size-14 shrink-0 rounded-[3px] object-cover" />
+                          ) : (
+                            <img src={w.image_url} alt={w.caption || w.author_name} loading="lazy" className="size-14 shrink-0 rounded-[3px] object-cover" />
+                          )
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-ink">{w.author_name}</p>
-                          <p className="truncate text-xs text-mute">{w.prize}</p>
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <p className="truncate text-sm font-bold text-ink">{w.author_name}</p>
+                            <span className="rounded-full bg-sport/10 px-2 py-0.5 text-[10px] font-bold text-sport">
+                              {w.prize}
+                            </span>
+                          </div>
+                          {(w.food_item || w.stall_name) && (
+                            <p className="truncate text-xs font-medium text-ink/80">
+                              {[w.food_item, w.stall_name].filter(Boolean).join(" @ ")}
+                            </p>
+                          )}
+                          <p className="mt-1 text-[11px] font-semibold text-mute">
+                            {w.score ?? w.loves} pts · {w.loves} ♥ · {w.views ?? 0} views
+                          </p>
                         </div>
-                        <span className="text-xs font-semibold text-ink">{w.loves} ♥</span>
                       </li>
                     ))}
                   </ul>
@@ -794,17 +1020,31 @@ export function Stories() {
                   <span className="rounded-full bg-mist px-2.5 py-0.5 text-[11px] font-semibold text-mute">History</span>
                 </div>
                 {contestData?.pastWinners.length ? (
-                  <ul className="mt-3 divide-y divide-line">
+                  <ul className="mt-3 space-y-3">
                     {contestData.pastWinners.map((w) => (
-                      <li key={`${w.contest_date}-${w.rank}`} className="flex items-center gap-3 py-2.5">
-                        <span className="text-base">{w.rank === 1 ? "🥇" : w.rank === 2 ? "🥈" : "🥉"}</span>
+                      <li key={`${w.contest_date}-${w.rank}`} className="flex items-start gap-3 rounded-[4px] border border-line bg-mist/40 p-3">
+                        <span className="text-lg leading-none">{w.rank === 1 ? "🥇" : w.rank === 2 ? "🥈" : "🥉"}</span>
+                        {w.image_url && (
+                          w.media_type === "video" ? (
+                            <video src={w.image_url} muted playsInline loop className="size-12 shrink-0 rounded-[3px] object-cover" />
+                          ) : (
+                            <img src={w.image_url} alt={w.caption || w.author_name} loading="lazy" className="size-12 shrink-0 rounded-[3px] object-cover" />
+                          )
+                        )}
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-ink">{w.author_name}</p>
+                          <p className="truncate text-sm font-bold text-ink">{w.author_name}</p>
                           <p className="truncate text-xs text-mute">
                             {w.contest_date} · {w.prize}
                           </p>
+                          {(w.food_item || w.stall_name) && (
+                            <p className="truncate text-xs font-medium text-ink/80">
+                              {[w.food_item, w.stall_name].filter(Boolean).join(" @ ")}
+                            </p>
+                          )}
+                          <p className="mt-0.5 text-[11px] font-semibold text-mute">
+                            {w.score ?? w.loves} pts · {w.loves} ♥ · {w.views ?? 0} views
+                          </p>
                         </div>
-                        <span className="text-xs font-semibold text-ink">{w.loves} ♥</span>
                       </li>
                     ))}
                   </ul>
@@ -848,13 +1088,23 @@ export function Stories() {
                     style={tint(s.strand)}
                   >
                     {src || poster ? (
-                      <img
-                        src={src ?? poster}
-                        alt={s.alt ?? (s.text || "COLOURS 2027 photo")}
-                        loading={i <= 3 ? "eager" : "lazy"}
-                        decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
+                      s.mediaType === "video" && src ? (
+                        <video
+                          src={src}
+                          muted
+                          playsInline
+                          loop
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <img
+                          src={src ?? poster}
+                          alt={s.alt ?? (s.text || "COLOURS 2027 photo")}
+                          loading={i <= 3 ? "eager" : "lazy"}
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      )
                     ) : (
                       <span className="flex h-full w-full items-center justify-center p-4 text-center text-sm font-semibold text-white" style={{ background: strand.hex }}>
                         {s.text}
@@ -875,6 +1125,20 @@ export function Stories() {
                   </button>
 
                   <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                    {(s.contestEntry || s.stallName || s.foodItem) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {s.contestEntry && (
+                          <span className="rounded-full bg-[#FF3B81]/10 px-2 py-0.5 text-[10px] font-bold text-[#FF3B81]">
+                            Contest Entry
+                          </span>
+                        )}
+                        {(s.stallName || s.foodItem) && (
+                          <span className="truncate text-[11px] font-semibold text-ink/80">
+                            {[s.foodItem, s.stallName].filter(Boolean).join(" @ ")}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {s.text && <p className="line-clamp-2 text-xs leading-snug text-ink">{s.text}</p>}
                     <div className="flex items-center justify-between gap-2 pt-1 text-xs text-mute">
                       <div className="flex items-center gap-3">
@@ -1023,7 +1287,15 @@ export function Stories() {
       </div>
       )}
 
-      {user && <Compose open={composing} onClose={() => setComposing(false)} onPosted={handlePosted} />}
+      {user && (
+        <Compose
+          open={composing}
+          onClose={() => setComposing(false)}
+          onPosted={handlePosted}
+          contestLive={contestData?.phase === "live"}
+          contestHashtag={contestData?.config.hashtag ?? "#COLOURS27FoodStory"}
+        />
+      )}
     </section>
   );
 }
