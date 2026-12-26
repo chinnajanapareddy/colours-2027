@@ -12,7 +12,6 @@ import {
   type ContestFeedStory,
   type ContestLeaderboardsResponse,
 } from "@/lib/contest";
-import { useFestival } from "@/lib/festival";
 import { incrementRemoteView, resolveStoryMediaType, type PhotoContestData } from "@/lib/stories";
 import { cn } from "@/utils/cn";
 import { ContestAuthAndDashboard } from "./ContestAuthAndDashboard";
@@ -31,8 +30,8 @@ export function FoodStoryContestSection({
 }: {
   contestData: PhotoContestData | null;
 }) {
-  const { showToast } = useApp();
-  const { stalls } = useFestival();
+  const { bundle, showToast } = useApp();
+  const stalls = bundle?.stalls ?? [];
   const [filter, setFilter] = useState<(typeof FEED_FILTERS)[number]["id"]>("all");
   const [boardTab, setBoardTab] = useState<"daily" | "overall">("daily");
   const [selectedDay, setSelectedDay] = useState("2027-01-07");
@@ -471,7 +470,7 @@ export function FoodStoryContestSection({
               <option value="">Select Food Stall</option>
               {stalls.map((st) => (
                 <option key={st.id} value={st.id}>
-                  {st.stall_number ? `#${st.stall_number} · ` : ""}{st.name}
+                  {st.stallNumber ? `#${st.stallNumber} · ` : ""}{st.name}
                 </option>
               ))}
             </select>

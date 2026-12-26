@@ -108,8 +108,8 @@ function Compose({
   contestLive: boolean;
   contestHashtag: string;
 }) {
-  const { showToast } = useApp();
-  const { stalls } = useFestival();
+  const { bundle, showToast } = useApp();
+  const stalls = bundle?.stalls ?? [];
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [strand, setStrand] = useState<StrandId>("food");
@@ -345,7 +345,7 @@ function Compose({
               <option value="">Select stall (optional)</option>
               {stalls.map((st) => (
                 <option key={st.id} value={st.id}>
-                  {st.stall_number ? `#${st.stall_number} · ` : ""}{st.name}
+                  {st.stallNumber ? `#${st.stallNumber} · ` : ""}{st.name}
                 </option>
               ))}
             </select>
