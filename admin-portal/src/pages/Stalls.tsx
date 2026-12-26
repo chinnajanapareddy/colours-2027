@@ -122,43 +122,125 @@ function StallEditor({ stall, onClose }: { stall: Stall; onClose: () => void }) 
 }
 
 type Filter = "all" | "assigned" | "unassigned" | "active" | "pending" | "suspended";
+type CategoryFilter = "all" | Stall["main_category"];
 const FILTERS: Array<[Filter, string]> = [["all", "All"], ["assigned", "Assigned"], ["unassigned", "Unassigned"], ["active", "Active"], ["pending", "Pending"], ["suspended", "Suspended"]];
+const CATEGORY_FILTERS: Array<[CategoryFilter, string]> = [["all", "All categories"], ["food", "Food"], ["games", "Games"], ["unassigned", "Unassigned"]];
 
 export function Stalls({ initial }: { initial: string }) {
-  const { stalls, managers, menu } = useStore();
+  const { stalls, managers, menu, run, confirm } = useStore();
   const [filter, setFilter] = useState<Filter>(FILTERS.find(([id]) => id === initial)?.[0] ?? "all");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState("");
+  const [savingId, setSavingId] = useState("");
 
   const shown = stalls.filter((s) => {
     const owned = managersOf(s, managers).length > 0;
-    const matches = filter === "all" || (filter === "assigned" ? owned : filter === "unassigned" ? !owned : s.status === filter);
-    return matches && `${stallLabel(s)} ${s.vendor}`.toLowerCase().includes(search.toLowerCase());
+    const matchesStatus = filter === "all" || (filter === "assigned" ? owned : filter === "unassigned" ? !owned : s.status === filter);
+    const matchesCategory = categoryFilter === "all" || s.main_category === categoryFilter;
+    return matchesStatus && matchesCategory && `${stallLabel(s)} ${s.vendor}`.toLowerCase().includes(search.toLowerCase());
   });
   const selected = stalls.find((s) => s.id === open);
 
+  const quickUpdate = async (stall: Stall, patch: StallPatch, label: string) => {
+    if (patch.status === "suspended" || patch.allocationStatus === "suspended") {
+      const ok = await confirm({
+        title: `Suspend ${stall.name}?`,
+        body: "The stall is removed from the public site until it is active again.",
+        action: "Suspend",
+      });
+      if (!ok) return;
+    }
+    setSavingId(stall.id);
+    await run(() => api.updateStall(stall.id, patch), label);
+    setSavingId("");
+  };
+
+  const activeCount = stalls.filter((s) => s.status === "active").length;
+  const pendingCount = stalls.filter((s) => s.status === "pending").length;
+  const suspendedCount = stalls.filter((s) => s.status === "suspended").length;
+
   return (
     <div className="space-y-5">
-      <PageTitle title="Stalls" sub={`All ${stalls.length} festival stalls (confirmed and pending allocation).`} />
-      <input className="input" type="search" placeholder="Search by number, name or vendor" aria-label="Search stalls" value={search} onChange={(e) => setSearch(e.target.value)} />
-      <Chips value={filter} onChange={setFilter} options={FILTERS} />
+      <PageTitle
+        title="Stalls"
+        sub={`All ${stalls.length} festival stalls (${activeCount} active · ${pendingCount} pending · ${suspendedCount} suspended). Update any stall directly below or click Edit for full details.`}
+      />
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+        <input className="input" type="search" placeholder="Search by number, name or vendor" aria-label="Search stalls" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <p className="text-sm font-semibold text-muted">Showing {shown.length} of {stalls.length} stalls</p>
+      </div>
+      <div className="space-y-2">
+        <Chips value={filter} onChange={setFilter} options={FILTERS} />
+        <Chips value={categoryFilter} onChange={setCategoryFilter} options={CATEGORY_FILTERS} />
+      </div>
       {shown.length ? (
         <ul className="card rows">
           {shown.map((s) => {
             const owners = managersOf(s, managers);
+            const isSaving = savingId === s.id;
             return (
-              <li key={s.id} className="row">
-                <img src={s.image} alt="" loading="lazy" className="size-16 rounded-xl object-cover" />
-                <div className="min-w-0 flex-1 basis-48">
-                  <p className="font-bold">{stallLabel(s)}</p>
+              <li key={s.id} className="row flex-wrap items-center gap-3">
+                {s.image ? (
+                  <img src={s.image} alt="" loading="lazy" className="size-16 shrink-0 rounded-xl object-cover bg-soft" />
+                ) : (
+                  <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-soft text-xs font-bold text-muted">
+                    #{s.stall_number || "—"}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 basis-56">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold">{stallLabel(s)}</p>
+                    <span className={`status ${STATUS[s.status][1]}`}>{STATUS[s.status][0]}</span>
+                  </div>
                   <p className="text-sm text-muted">{s.vendor} · {CATEGORY[s.main_category]} · {menu.filter((m) => m.stall_id === s.id).length} menu items</p>
-                  <p className="text-sm">{owners.length ? owners.map((m) => m.full_name).join(", ") : "No manager"}</p>
+                  <p className="text-xs text-muted">{owners.length ? `Manager: ${owners.map((m) => m.full_name).join(", ")}` : "No manager assigned"}</p>
                 </div>
-                <div className="flex flex-col items-end gap-1">
-                  <span className={`status self-end ${STATUS[s.status][1]}`}>{STATUS[s.status][0]}</span>
-                  <span className="text-xs text-muted">{ALLOCATION[s.allocation_status]}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    className="input h-9 w-auto py-1 text-xs"
+                    aria-label={`Category for ${s.name}`}
+                    disabled={isSaving}
+                    value={s.main_category}
+                    onChange={(e) => void quickUpdate(s, { mainCategory: e.target.value as Stall["main_category"] }, `${stallLabel(s)} category updated.`)}
+                  >
+                    <Options from={CATEGORY} />
+                  </select>
+                  <select
+                    className="input h-9 w-auto py-1 text-xs"
+                    aria-label={`Allocation for ${s.name}`}
+                    disabled={isSaving}
+                    value={s.allocation_status}
+                    onChange={(e) => {
+                      const allocationStatus = e.target.value as Stall["allocation_status"];
+                      const status: Stall["status"] = allocationStatus === "confirmed" ? "active" : allocationStatus === "suspended" ? "suspended" : "pending";
+                      void quickUpdate(s, { allocationStatus, status }, `${stallLabel(s)} allocation updated.`);
+                    }}
+                  >
+                    <Options from={ALLOCATION} />
+                  </select>
+                  <select
+                    className="input h-9 w-auto py-1 text-xs"
+                    aria-label={`Status for ${s.name}`}
+                    disabled={isSaving}
+                    value={s.status}
+                    onChange={(e) => void quickUpdate(s, { status: e.target.value as Stall["status"] }, `${stallLabel(s)} status updated.`)}
+                  >
+                    <Options from={{ active: "Active", pending: "Pending", suspended: "Suspended" }} />
+                  </select>
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => void quickUpdate(s, { featured: !s.featured }, `${stallLabel(s)} ${s.featured ? "unfeatured" : "featured"}.`)}
+                    className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${s.featured ? "border-brand bg-brand text-white" : "border-line bg-white text-muted hover:text-ink"}`}
+                    aria-pressed={s.featured}
+                  >
+                    Featured
+                  </button>
+                  <Button onClick={() => setOpen(s.id)} aria-label={`Edit ${s.name}`} disabled={isSaving}>
+                    {isSaving ? "Saving..." : "Edit"}
+                  </Button>
                 </div>
-                <Button onClick={() => setOpen(s.id)} aria-label={`Edit ${s.name}`}>Edit</Button>
               </li>
             );
           })}

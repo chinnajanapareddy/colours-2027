@@ -304,7 +304,7 @@ async function buildContestPayload() {
          COUNT(*) FILTER (WHERE contest_entry = true)::int AS total_contest_stories,
          COALESCE(SUM(loves) FILTER (WHERE contest_entry = true), 0)::int AS total_likes,
          COALESCE(SUM(views) FILTER (WHERE contest_entry = true), 0)::int AS total_views,
-         COUNT(*) FILTER (WHERE expires_at IS NULL OR expires_at > now())::int AS active_stories
+         COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS active_stories
        FROM stories
        WHERE moderation_status = 'approved'`,
     ),
