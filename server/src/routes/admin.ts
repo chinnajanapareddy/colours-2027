@@ -480,12 +480,27 @@ adminRouter.post("/api/admin/stalls/:stallId/menu", async (req, res, next) => {
       popular: z.boolean().default(false),
       featured: z.boolean().default(false),
     }).parse(req.body);
+    const stallMatch = req.params.stallId.match(/^(?:pending-)?stall-(\d{3})$/);
+    if (stallMatch) {
+      const num = Number(stallMatch[1]);
+      if (num >= 1 && num <= 152) {
+        await query(
+          `INSERT INTO stalls (
+             id, stall_number, name, vendor, main_category, allocation_status, status, tagline, description, image
+           )
+           VALUES ($1, $2, $3, 'Pending Allocation', 'food', 'pending_allocation', 'pending',
+                   'Pending official stall allocation', 'Official COLOURS 2027 stall slot awaiting final allocation.', '')
+           ON CONFLICT (id) DO NOTHING`,
+          [req.params.stallId, stallMatch[1], `Stall #${stallMatch[1]}`],
+        );
+      }
+    }
     const { rows } = await query(
       `INSERT INTO menu_items
        (id, stall_id, name, price, diet, section, category_id, description, image, available, popular, featured)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
       [
-        `${req.params.stallId}-${Date.now()}`, req.params.stallId, body.name, body.price, body.diet,
+        `${req.params.stallId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, req.params.stallId, body.name, body.price, body.diet,
         body.section, body.categoryId ?? null, body.description, body.image ?? null, body.available, body.popular, body.featured,
       ],
     );

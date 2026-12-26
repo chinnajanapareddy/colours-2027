@@ -94,4 +94,49 @@ describe("Stories chunked photo upload & feed API (auth required)", () => {
     expect(completeRes.body.url).toMatch(/^\/uploads\/stories\/.+-festival-original\.png$/);
     createdFiles.push(completeRes.body.url as string);
   });
+
+  it("blocks story upload init and story creation with 403 before contest countdown ends", async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (sql.includes("FROM profiles p JOIN app_users u")) {
+        return {
+          rows: [
+            {
+              id: userId,
+              email: "visitor@example.com",
+              full_name: "Logged Visitor",
+              role: "user",
+              status: "active",
+              mobile: "+919876543210",
+              phone_confirmed_at: null,
+              totp_enabled: false,
+            },
+          ],
+        };
+      }
+      if (sql.includes("FROM photo_contest_config")) {
+        return {
+          rows: [
+            {
+              active: true,
+              starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+              ends_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+            },
+          ],
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const initRes = await request(app)
+      .post("/api/stories/upload/init")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ fileName: "early.png", contentType: "image/png" });
+    expect(initRes.status).toBe(403);
+
+    const postRes = await request(app)
+      .post("/api/stories")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Early post", imageUrl: "/uploads/stories/early.png" });
+    expect(postRes.status).toBe(403);
+  });
 });

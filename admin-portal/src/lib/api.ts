@@ -217,6 +217,35 @@ export const api = {
   updateStall: (stallId: string, body: StallPatch) => request("PATCH", `/api/admin/stalls/${id(stallId)}`, body),
   reviewOffer: (offerId: string, decision: "approved" | "rejected") =>
     request("POST", `/api/admin/offers/${id(offerId)}/review`, { decision }),
+  createMenuItem: (
+    stallId: string,
+    body: {
+      name: string;
+      price: number;
+      diet: Diet;
+      section?: string;
+      description?: string;
+      image?: string | null;
+      available?: boolean;
+      popular?: boolean;
+      featured?: boolean;
+    },
+  ) => request<{ item: MenuItem }>("POST", `/api/admin/stalls/${id(stallId)}/menu`, body),
+  updateMenuItem: (
+    itemId: string,
+    body: Partial<{
+      name: string;
+      price: number;
+      diet: Diet;
+      section: string;
+      description: string;
+      image: string | null;
+      available: boolean;
+      popular: boolean;
+      featured: boolean;
+    }>,
+  ) => request<{ item: MenuItem }>("PATCH", `/api/admin/menu/${id(itemId)}`, body),
+  deleteMenuItem: (itemId: string) => request<{ ok: boolean }>("DELETE", `/api/admin/menu/${id(itemId)}`),
   setAvailability: (itemId: string, available: boolean) => request("PATCH", `/api/admin/menu/${id(itemId)}`, { available }),
 
   uploadImage: async (file: File): Promise<string> => {

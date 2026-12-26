@@ -528,6 +528,7 @@ export function Stories() {
   const countdownTarget =
     contestData?.phase === "upcoming" ? contestData.config.startsAt : contestData?.config.endsAt;
   const countdown = useCountdown(countdownTarget);
+  const uploadsLocked = contestData?.phase === "upcoming";
 
   useEffect(() => {
     let active = true;
@@ -941,6 +942,79 @@ export function Stories() {
             </div>
           )}
 
+          {contestData && (
+            <div className="rounded-[4px] border border-line bg-white p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                <div>
+                  <p className="text-[11px] font-bold tracking-[0.14em] text-art uppercase">
+                    {contestData.phase === "upcoming" ? "Before Contest Starts · Visual Guide" : "How to Add Your Food Story"}
+                  </p>
+                  <h3 className="mt-1 text-xl font-semibold text-ink">
+                    {contestData.phase === "upcoming"
+                      ? "Preview: How posting works once the timer ends"
+                      : "3 quick steps to post your Food Story"}
+                  </h3>
+                </div>
+                <span className="rounded-[3px] bg-mist px-2.5 py-1 text-xs font-semibold text-ink">
+                  {contestData.phase === "upcoming" ? "Posting locked until Jan 7" : "Uploads unlocked now"}
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-4 md:grid-cols-3">
+                <div className="flex flex-col rounded-[4px] border border-line bg-mist/50 p-4">
+                  <div className="mb-3 rounded-[4px] border border-line bg-white p-3 shadow-2xs">
+                    <p className="text-[10px] font-bold tracking-wider text-art uppercase">Screen 1 · Register</p>
+                    <div className="mt-2 flex items-center gap-1.5 rounded-[3px] border border-line bg-mist px-2.5 py-1.5 text-xs">
+                      <span className="font-bold text-ink">+91</span>
+                      <span className="text-mute">98765 43210</span>
+                    </div>
+                    <div className="mt-2 rounded-[3px] bg-ink py-1.5 text-center text-[11px] font-bold text-white">
+                      Get Participant ID → C27-P•••••
+                    </div>
+                  </div>
+                  <p className="text-sm font-bold text-ink">1. Register with Mobile</p>
+                  <p className="mt-1 text-xs text-mute">
+                    Open right now before the countdown ends to claim your permanent Participant ID.
+                  </p>
+                </div>
+
+                <div className="flex flex-col rounded-[4px] border border-line bg-mist/50 p-4">
+                  <div className="mb-3 rounded-[4px] border border-line bg-white p-3 shadow-2xs">
+                    <p className="text-[10px] font-bold tracking-wider text-food uppercase">Screen 2 · Upload Food</p>
+                    <div className="mt-2 flex items-center justify-between rounded-[3px] border border-dashed border-line bg-mist px-2.5 py-2 text-[11px] text-mute">
+                      <span>📷 Photo / Short Video</span>
+                      <span className="font-mono font-semibold text-ink">Stall #042</span>
+                    </div>
+                    <div className="mt-2 rounded-[3px] bg-food py-1.5 text-center text-[11px] font-bold text-ink">
+                      {contestData.config.hashtag}
+                    </div>
+                  </div>
+                  <p className="text-sm font-bold text-ink">2. Capture &amp; Tag Stall</p>
+                  <p className="mt-1 text-xs text-mute">
+                    When the timer reaches zero, tap <strong>Your story</strong> or <strong>Submit Food Story</strong>, select the stall &amp; dish, and upload.
+                  </p>
+                </div>
+
+                <div className="flex flex-col rounded-[4px] border border-line bg-mist/50 p-4">
+                  <div className="mb-3 rounded-[4px] border border-line bg-white p-3 shadow-2xs">
+                    <p className="text-[10px] font-bold tracking-wider text-sport uppercase">Screen 3 · Go Live</p>
+                    <div className="mt-2 flex items-center justify-between rounded-[3px] border border-line bg-mist px-2.5 py-2 text-[11px]">
+                      <span className="font-mono font-bold text-ink">#1 · C27-P•••••</span>
+                      <span className="font-semibold text-dance">♥ Likes · 👁 Views</span>
+                    </div>
+                    <div className="mt-2 rounded-[3px] bg-sport py-1.5 text-center text-[11px] font-bold text-white">
+                      3 Stories / Day · Live Leaderboard
+                    </div>
+                  </div>
+                  <p className="text-sm font-bold text-ink">3. Climb Leaderboard</p>
+                  <p className="mt-1 text-xs text-mute">
+                    After Jan 7 starts, your food stories appear live for visitors to view, like, and vote.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {contestData && <FoodStoryContestSection contestData={contestData} />}
 
           <div className="grid gap-4 rounded-[4px] border border-line bg-white p-5 md:grid-cols-[1.2fr_1fr]">
@@ -1125,17 +1199,34 @@ export function Stories() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-line bg-white p-4">
             <div>
-              <p className="font-semibold text-ink">Share your festival moment</p>
-              <p className="text-xs text-mute">Original JPG, PNG, or WEBP photos appear in the feed for 24 hours.</p>
+              <p className="font-semibold text-ink">
+                {uploadsLocked ? "Photo posting unlocks when the contest timer ends" : "Share your festival moment"}
+              </p>
+              <p className="text-xs text-mute">
+                {uploadsLocked
+                  ? `Countdown remaining: ${countdown.days}d ${String(countdown.hours).padStart(2, "0")}h ${String(countdown.minutes).padStart(2, "0")}m ${String(countdown.seconds).padStart(2, "0")}s · Open the Contest tab to register & see the step-by-step upload guide.`
+                  : "Original JPG, PNG, or WEBP photos appear in the feed for 24 hours."}
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setComposing(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-[3px] bg-ink px-4 text-sm font-semibold text-white hover:bg-soot"
-            >
-              <PlusIcon size={16} weight="bold" />
-              <span>Your story</span>
-            </button>
+            {uploadsLocked ? (
+              <button
+                type="button"
+                onClick={() => setViewMode("contest")}
+                className="inline-flex h-11 items-center gap-2 rounded-[3px] border border-line bg-mist px-4 text-sm font-semibold text-ink hover:border-ink"
+              >
+                <TrophyIcon size={16} weight="fill" />
+                <span>How to add &amp; Register →</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setComposing(true)}
+                className="inline-flex h-11 items-center gap-2 rounded-[3px] bg-ink px-4 text-sm font-semibold text-white hover:bg-soot"
+              >
+                <PlusIcon size={16} weight="bold" />
+                <span>Your story</span>
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -1289,19 +1380,37 @@ export function Stories() {
         </div>
 
         <div className="mt-4 flex flex-col gap-3 md:mt-0 md:justify-between">
-          <button
-            type="button"
-            onClick={() => setComposing(true)}
-            className="group flex w-full items-center gap-4 rounded-[3px] bg-white p-4 text-left md:h-full md:flex-col md:justify-center md:gap-3 md:p-6"
-          >
-            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-ink text-white transition-transform group-hover:scale-105">
-              <PlusIcon size={26} weight="bold" />
-            </span>
-            <span className="text-left">
-              <span className="block text-lg font-semibold">Your story</span>
-              <span className="block text-[0.9375rem] text-mute">Post a JPG, PNG or WEBP photo</span>
-            </span>
-          </button>
+          {uploadsLocked ? (
+            <button
+              type="button"
+              onClick={() => setViewMode("contest")}
+              className="group flex w-full items-center gap-4 rounded-[3px] border border-line bg-white p-4 text-left md:h-full md:flex-col md:justify-center md:gap-3 md:p-6"
+            >
+              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-mist text-ink">
+                <TrophyIcon size={24} weight="fill" />
+              </span>
+              <span className="text-left md:text-center">
+                <span className="block text-lg font-semibold">Unlocks Jan 7</span>
+                <span className="block text-[0.9375rem] text-mute">
+                  {countdown.days}d {String(countdown.hours).padStart(2, "0")}h {String(countdown.minutes).padStart(2, "0")}m left · View guide
+                </span>
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setComposing(true)}
+              className="group flex w-full items-center gap-4 rounded-[3px] bg-white p-4 text-left md:h-full md:flex-col md:justify-center md:gap-3 md:p-6"
+            >
+              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-ink text-white transition-transform group-hover:scale-105">
+                <PlusIcon size={26} weight="bold" />
+              </span>
+              <span className="text-left">
+                <span className="block text-lg font-semibold">Your story</span>
+                <span className="block text-[0.9375rem] text-mute">Post a JPG, PNG or WEBP photo</span>
+              </span>
+            </button>
+          )}
           {current?.mine && (
             <button
               type="button"
@@ -1353,7 +1462,7 @@ export function Stories() {
       </div>
       )}
 
-      {user && (
+      {user && !uploadsLocked && (
         <Compose
           open={composing}
           onClose={() => setComposing(false)}

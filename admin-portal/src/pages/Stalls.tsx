@@ -3,6 +3,7 @@ import { Button, Chips, Drawer, Empty, Field, PageTitle, PhotoPicker, Switch } f
 import { api, type Stall, type StallPatch } from "../lib/api";
 import { managersOf, stallLabel } from "../lib/derive";
 import { useStore } from "../lib/store";
+import { AddMenuDrawer } from "./Menu";
 
 const STATUS: Record<Stall["status"], [string, string]> = { active: ["Active", "is-live"], pending: ["Pending", "is-pending"], suspended: ["Suspended", "is-rejected"] };
 const ALLOCATION: Record<Stall["allocation_status"], string> = { confirmed: "Confirmed", pending_allocation: "Pending allocation", suspended: "Suspended" };
@@ -146,6 +147,7 @@ export function Stalls({ initial }: { initial: string }) {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState("");
+  const [menuForStallId, setMenuForStallId] = useState("");
   const [savingId, setSavingId] = useState("");
 
   const shown = stalls.filter((s) => {
@@ -269,6 +271,9 @@ export function Stalls({ initial }: { initial: string }) {
                   >
                     Featured
                   </button>
+                  <Button onClick={() => setMenuForStallId(s.id)} aria-label={`Add menu to ${s.name}`} disabled={isSaving}>
+                    + Menu
+                  </Button>
                   <Button onClick={() => setOpen(s.id)} aria-label={`Edit ${s.name}`} disabled={isSaving}>
                     {isSaving ? "Saving..." : "Edit"}
                   </Button>
@@ -281,6 +286,7 @@ export function Stalls({ initial }: { initial: string }) {
         <Empty title="No stalls found" body="Try a different search or filter." />
       )}
       {selected && <StallEditor key={selected.id} stall={selected} onClose={() => setOpen("")} />}
+      {menuForStallId && <AddMenuDrawer initialStallId={menuForStallId} onClose={() => setMenuForStallId("")} />}
     </div>
   );
 }

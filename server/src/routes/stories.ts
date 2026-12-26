@@ -377,8 +377,22 @@ const InitUploadSchema = z.object({
   contentType: z.enum(["image/jpeg", "image/jpg", "image/png", "image/webp", "video/mp4", "video/webm"]),
 });
 
+async function assertUploadsUnlocked(): Promise<void> {
+  const cfgRes = await query<{ active: boolean; starts_at: string; ends_at: string }>(
+    `SELECT active, starts_at, ends_at FROM photo_contest_config WHERE id = 'default'`,
+  );
+  const cfg = cfgRes.rows[0];
+  if (!cfg) return;
+  const startsMs = Date.parse(cfg.starts_at);
+  if (Number.isFinite(startsMs) && Date.now() < startsMs) {
+    throw new HttpError(403, "Story and photo uploads unlock when the contest countdown ends.");
+  }
+}
+
 storiesRouter.post("/api/stories/upload/init", requireAuth, async (req, res, next) => {
   try {
+    await ensureStoriesTable();
+    await assertUploadsUnlocked();
     const body = InitUploadSchema.parse(req.body);
     const uploadId = randomUUID();
     const tmpDir = getTmpDir();
@@ -564,6 +578,7 @@ storiesRouter.get("/api/stories", requireAuth, async (req, res, next) => {
 storiesRouter.post("/api/stories", requireAuth, async (req, res, next) => {
   try {
     await ensureStoriesTable();
+    await assertUploadsUnlocked();
     const body = CreateStorySchema.parse(req.body);
     if (!body.text && !body.imageUrl) {
       throw new HttpError(400, "Write a caption or upload a food photo/video before posting.");

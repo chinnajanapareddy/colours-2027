@@ -550,7 +550,23 @@ contestRouter.get("/api/contest/leaderboard", async (req, res, next) => {
 
 contestRouter.post("/api/contest/stories/upload/init", async (req, res, next) => {
   try {
+    await ensureContestTables();
     requireParticipant(req);
+    const cfgRes = await query<{ active: boolean; starts_at: string; ends_at: string }>(
+      `SELECT active, starts_at, ends_at FROM photo_contest_config WHERE id = 'default'`,
+    );
+    const cfg = cfgRes.rows[0];
+    if (cfg) {
+      const phase = computeContestPhase(cfg.active, cfg.starts_at, cfg.ends_at);
+      if (phase !== "live") {
+        throw new HttpError(
+          403,
+          phase === "upcoming"
+            ? "Contest uploads unlock when the countdown ends on January 7, 2027."
+            : "Contest submissions are closed.",
+        );
+      }
+    }
     const body = z.object({
       fileName: z.string().min(1).max(200),
       contentType: z.enum(["image/jpeg", "image/jpg", "image/png", "image/webp", "video/mp4", "video/webm"]),
