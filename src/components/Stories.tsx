@@ -24,6 +24,7 @@ import {
 import { useCountdown } from "./ContestPopup";
 import { cn } from "@/utils/cn";
 import { EmptyBlock, LoadingBlock } from "./StatusViews";
+import { FoodStoryContestSection } from "./FoodStoryContestSection";
 import { Sheet, Title } from "./ui";
 import { Link } from "@/lib/router";
 
@@ -881,6 +882,12 @@ export function Stories() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {contestData && (
+        <div className="mb-8">
+          <FoodStoryContestSection contestData={contestData} />
         </div>
       )}
 

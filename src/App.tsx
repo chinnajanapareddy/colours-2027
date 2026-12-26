@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ContestPopup } from "@/components/ContestPopup";
 import { Footer } from "@/components/Footer";
 import { Games } from "@/components/games/Games";
@@ -5,6 +6,7 @@ import { Intro } from "@/components/Intro";
 import { Dock, Nav, Toast } from "@/components/Nav";
 import { Stories } from "@/components/Stories";
 import { EmptyBlock } from "@/components/StatusViews";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 import { AppProvider } from "@/lib/appContext";
 import { FestivalProvider } from "@/lib/festival";
 import { Link, matchPath, useLocation } from "@/lib/router";
@@ -68,6 +70,13 @@ function Routes() {
 
 export default function App() {
   const { path } = useLocation();
+
+  useEffect(() => {
+    trackAnalyticsEvent("page_view", path);
+    if (path === "/stories") {
+      trackAnalyticsEvent("story_visit", path);
+    }
+  }, [path]);
 
   return (
     <AppProvider>

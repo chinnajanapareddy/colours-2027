@@ -4,6 +4,7 @@ import { query } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { computeContestPhase, ensureStoriesTable } from "./stories.js";
+import { ensureContestTables } from "./contest.js";
 
 export const adminContestRouter = Router();
 
@@ -24,7 +25,7 @@ adminContestRouter.use("/api/admin/contest", ...requireAdmin());
 
 adminContestRouter.get("/api/admin/contest/overview", async (req, res, next) => {
   try {
-    await ensureStoriesTable();
+    await ensureContestTables();
     const contestDate = String(
       req.query.date ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()),
     );
@@ -56,7 +57,7 @@ adminContestRouter.get("/api/admin/contest/overview", async (req, res, next) => 
       cfg?.ends_at ?? "2027-01-09T23:59:59+05:30",
     );
 
-    const [submissionsRes, dailyLeaderboardRes, suspiciousRes, winnersRes] = await Promise.all([
+    const [submissionsRes, dailyLeaderboardRes, suspiciousRes, winnersRes, participantsRes, overallLeaderboardRes] = await Promise.all([
       query<{
         id: string;
         user_id: string | null;
@@ -134,6 +135,7 @@ adminContestRouter.get("/api/admin/contest/overview", async (req, res, next) => 
         rank: number;
         story_id: string | null;
         author_name: string;
+        participant_code: string | null;
         image_url: string | null;
         media_type: string;
         stall_name: string | null;
@@ -147,11 +149,51 @@ adminContestRouter.get("/api/admin/contest/overview", async (req, res, next) => 
         verified_at: string;
       }>(
         `SELECT to_char(contest_date, 'YYYY-MM-DD') AS contest_date,
-                rank, story_id, author_name, image_url, media_type, stall_name, food_item,
+                rank, story_id, author_name, participant_code, image_url, media_type, stall_name, food_item,
                 caption, loves, views, score, prize, published, verified_at
          FROM photo_contest_winners
          ORDER BY contest_date DESC, rank ASC
          LIMIT 60`,
+      ),
+      query<{
+        id: string;
+        participant_code: string;
+        mobile: string;
+        status: string;
+        created_at: string;
+        stories_count: number;
+        total_score: number;
+      }>(
+        `SELECT cp.id, cp.participant_code, cp.mobile, cp.status, cp.created_at,
+                COUNT(s.id)::int AS stories_count,
+                COALESCE(SUM(s.loves * $1 + s.views * $2), 0)::int AS total_score
+         FROM contest_participants cp
+         LEFT JOIN stories s ON s.participant_id = cp.id AND s.moderation_status = 'approved'
+         GROUP BY cp.id
+         ORDER BY cp.created_at DESC
+         LIMIT 500`,
+        [likeWeight, viewWeight],
+      ),
+      query<{
+        participant_code: string;
+        stories_count: number;
+        total_likes: number;
+        total_valid_views: number;
+        total_raw_views: number;
+        final_score: number;
+      }>(
+        `SELECT COALESCE(s.participant_code, 'C27-GUEST') AS participant_code,
+                COUNT(*)::int AS stories_count,
+                SUM(s.loves)::int AS total_likes,
+                SUM(s.views)::int AS total_valid_views,
+                SUM(s.raw_views)::int AS total_raw_views,
+                SUM(s.loves * $1 + s.views * $2)::int AS final_score
+         FROM stories s
+         WHERE s.contest_entry = true AND s.moderation_status = 'approved' AND s.participant_code IS NOT NULL
+         GROUP BY s.participant_code
+         ORDER BY final_score DESC, total_likes DESC, total_valid_views DESC, MIN(s.created_at) ASC
+         LIMIT 100`,
+        [likeWeight, viewWeight],
       ),
     ]);
 
@@ -174,6 +216,8 @@ adminContestRouter.get("/api/admin/contest/overview", async (req, res, next) => 
       },
       submissions: submissionsRes.rows,
       dailyLeaderboard: dailyLeaderboardRes.rows,
+      overallLeaderboard: overallLeaderboardRes.rows,
+      participants: participantsRes.rows,
       suspiciousEvents: suspiciousRes.rows,
       winners: winnersRes.rows,
     });

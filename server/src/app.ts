@@ -11,7 +11,9 @@ import { adminOnboardingRouter } from "./routes/adminOnboarding.js";
 import { adminRouter } from "./routes/admin.js";
 import { adminAuthRouter } from "./routes/adminAuth.js";
 import { agentsRouter } from "./routes/agents.js";
+import { analyticsRouter } from "./routes/analytics.js";
 import { authRouter } from "./routes/auth.js";
+import { contestRouter } from "./routes/contest.js";
 import { festivalRouter } from "./routes/festival.js";
 import { healthRouter } from "./routes/health.js";
 import { managerOnboardingRouter } from "./routes/managerOnboarding.js";
@@ -70,6 +72,8 @@ export function createApp() {
   app.use(healthRouter);
   app.use(agentsRouter);
   app.use(authRouter);
+  app.use(analyticsRouter);
+  app.use(contestRouter);
   app.use(festivalRouter);
   app.use(onboardingRouter);
   app.use(ownerRouter);

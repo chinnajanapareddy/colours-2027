@@ -674,14 +674,20 @@ storiesRouter.post("/api/stories/:id/view", engagementLimiter, async (req, res, 
       [storyId, viewerKey, ipHash, isAnonBurst],
     );
 
-    const updated = await query<{ views: number }>(
+    const updated = await query<{ views: number; raw_views: number }>(
       `UPDATE stories
-       SET views = (SELECT count(*)::int FROM story_views WHERE story_id = $1 AND is_valid = true)
+       SET raw_views = raw_views + 1,
+           views = (SELECT count(*)::int FROM story_views WHERE story_id = $1 AND is_valid = true)
        WHERE id = $1
-       RETURNING views`,
+       RETURNING views, raw_views`,
       [storyId],
     );
-    res.json({ ok: true, counted: inserted.rows.length > 0 && isValidView, views: updated.rows[0]?.views ?? 0 });
+    res.json({
+      ok: true,
+      counted: inserted.rows.length > 0 && isValidView,
+      views: updated.rows[0]?.views ?? 0,
+      rawViews: updated.rows[0]?.raw_views ?? 0,
+    });
   } catch (error) {
     next(error);
   }
@@ -755,7 +761,10 @@ storiesRouter.post("/api/stories/:id/love", engagementLimiter, requireAuth, asyn
 
     const updated = await query<{ loves: number }>(
       `UPDATE stories
-       SET loves = (SELECT count(*)::int FROM story_likes WHERE story_id = $1)
+       SET loves = (
+         (SELECT count(*)::int FROM story_likes WHERE story_id = $1)
+         + (SELECT count(*)::int FROM contest_likes WHERE story_id = $1)
+       )
        WHERE id = $1
        RETURNING loves`,
       [storyId],
