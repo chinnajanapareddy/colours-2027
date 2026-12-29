@@ -64,10 +64,12 @@ const registrationLimiter = rateLimit({
   legacyHeaders: false,
 });
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
+  windowMs: 5 * 60 * 1000,
+  limit: 25,
+  skipSuccessfulRequests: true,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  message: { error: "Too many failed login attempts. Please wait a few minutes and try again." },
 });
 
 authRouter.post("/api/auth/register", registrationLimiter, async (req, res, next) => {
