@@ -52,7 +52,7 @@ export class ApiError extends Error {
 }
 
 export async function send(path: string, init: RequestInit): Promise<unknown> {
-  const res = await fetch(path, init);
+  const res = await fetch(path, { cache: "no-store", ...init });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, (body as { error?: string }).error || `Request failed (${res.status})`);
   return body;

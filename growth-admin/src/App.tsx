@@ -113,6 +113,9 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
   const [ambassadors, setAmbassadors] = useState<AmbassadorItem[]>([]);
   const [leads, setLeads] = useState<CrmLead[]>([]);
   const [busy, setBusy] = useState(false);
+  const [liveSync, setLiveSync] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<string>("");
+  const [chartMetric, setChartMetric] = useState<"uniqueVisitors" | "pageViews">("pageViews");
   const [toast, setToast] = useState<string | null>(null);
   const [qrModal, setQrModal] = useState<{ title: string; url: string; dataUrl: string } | null>(null);
 
@@ -157,6 +160,7 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
       setCampaigns(ca.campaigns);
       setAmbassadors(am.ambassadors);
       setLeads(cr.leads);
+      setLastUpdated(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     } catch (err) {
       notify(err instanceof Error ? err.message : "Failed to load growth metrics.");
     } finally {
@@ -167,6 +171,14 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!liveSync) return;
+    const id = window.setInterval(() => {
+      void loadAll();
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [liveSync, loadAll]);
 
   const openQr = async (title: string, code: string) => {
     const url = `${window.location.origin}/api/growth/r/${encodeURIComponent(code)}`;
@@ -256,7 +268,10 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
   };
 
   const ov = overview?.overview;
-  const maxGrowth = Math.max(1, ...(overview?.growthSeries.map((d) => d.uniqueVisitors) ?? [1]));
+  const maxGrowth = Math.max(
+    1,
+    ...(overview?.growthSeries.map((d) => (chartMetric === "pageViews" ? d.pageViews : d.uniqueVisitors)) ?? [1]),
+  );
 
   return (
     <div className="min-h-screen bg-[#f8f9fb] text-[#101114] lg:pl-64">
@@ -352,16 +367,32 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
         {/* 1. OVERVIEW */}
         {tab === "overview" && (
           <div className="space-y-6">
-            <div>
-              <h1 className="text-3xl font-black tracking-tight">Audience Growth Overview</h1>
-              <p className="text-sm text-[#5a5e69]">Live verified metrics from PostgreSQL ({overview?.todayIst ?? "IST"}).</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-3xl font-black tracking-tight">Audience Growth Overview</h1>
+                <p className="text-sm text-[#5a5e69]">
+                  Live verified metrics from PostgreSQL ({overview?.todayIst ?? "IST"})
+                  {lastUpdated ? ` · Updated ${lastUpdated}` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLiveSync((v) => !v)}
+                className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-bold ${
+                  liveSync ? "border-[#0e8d3b] bg-[#0e8d3b]/10 text-[#0e8d3b]" : "border-[#dcdfe5] bg-white text-[#5a5e69]"
+                }`}
+              >
+                <span className={`size-2 rounded-full ${liveSync ? "bg-[#0e8d3b] animate-pulse" : "bg-[#9ca3af]"}`} />
+                <span>{liveSync ? "Live Sync (10s)" : "Live Sync Paused"}</span>
+              </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
               {[
+                { label: "Total Page Views", val: ov?.totalPageViews ?? 0, color: "#f26419" },
                 { label: "Unique Visitors", val: ov?.totalUniqueVisitors ?? 0, color: "#1848c6" },
-                { label: "Registered Users", val: ov?.registeredUsers ?? 0, color: "#0e8d3b" },
                 { label: "Daily Active Users", val: ov?.dailyActiveUsers ?? 0, color: "#f9b503" },
+                { label: "Registered Users", val: ov?.registeredUsers ?? 0, color: "#0e8d3b" },
                 { label: "New Reg. Today", val: ov?.newRegistrationsToday ?? 0, color: "#c22770" },
                 { label: "Returning Visitors", val: ov?.returningVisitors ?? 0, color: "#7030a0" },
               ].map((m) => (
@@ -375,17 +406,42 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
 
             {/* Audience Growth Chart */}
             <section className="rounded-2xl border border-[#e5e7eb] bg-white p-5">
-              <h2 className="text-lg font-black">Audience Growth Chart (Daily Unique Visitors)</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-black">
+                  Audience Growth Chart ({chartMetric === "pageViews" ? "Daily Page Views" : "Daily Unique Visitors"})
+                </h2>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setChartMetric("pageViews")}
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${chartMetric === "pageViews" ? "bg-[#101114] text-white" : "bg-[#f3f4f6] text-[#5a5e69]"}`}
+                  >
+                    Page Views
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartMetric("uniqueVisitors")}
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${chartMetric === "uniqueVisitors" ? "bg-[#101114] text-white" : "bg-[#f3f4f6] text-[#5a5e69]"}`}
+                  >
+                    Unique Visitors
+                  </button>
+                </div>
+              </div>
               {!overview?.growthSeries.length ? (
                 <p className="py-8 text-center text-sm text-[#5a5e69]">No analytics events recorded yet.</p>
               ) : (
                 <div className="mt-4 flex h-48 items-end gap-2 overflow-x-auto pb-2">
                   {overview.growthSeries.map((d) => {
-                    const pct = Math.max(8, Math.round((d.uniqueVisitors / maxGrowth) * 100));
+                    const value = chartMetric === "pageViews" ? d.pageViews : d.uniqueVisitors;
+                    const pct = Math.max(8, Math.round((value / maxGrowth) * 100));
                     return (
                       <div key={d.date} className="flex min-w-[36px] flex-1 flex-col items-center gap-1">
-                        <span className="text-[10px] font-bold text-[#101114]">{d.uniqueVisitors}</span>
-                        <div className="w-full rounded-t-md bg-[#1848c6]" style={{ height: `${pct}%` }} title={`${d.date}: ${d.uniqueVisitors} unique visitors, ${d.pageViews} views`} />
+                        <span className="text-[10px] font-bold text-[#101114]">{value}</span>
+                        <div
+                          className="w-full rounded-t-md"
+                          style={{ height: `${pct}%`, backgroundColor: chartMetric === "pageViews" ? "#f26419" : "#1848c6" }}
+                          title={`${d.date}: ${d.pageViews} page views, ${d.uniqueVisitors} unique visitors`}
+                        />
                         <span className="text-[9px] text-[#5a5e69]">{d.date.slice(5)}</span>
                       </div>
                     );
