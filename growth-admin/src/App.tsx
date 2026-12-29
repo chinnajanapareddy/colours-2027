@@ -176,7 +176,7 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
     if (!liveSync) return;
     const id = window.setInterval(() => {
       void loadAll();
-    }, 10_000);
+    }, 30_000);
     return () => window.clearInterval(id);
   }, [liveSync, loadAll]);
 
@@ -383,7 +383,7 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
                 }`}
               >
                 <span className={`size-2 rounded-full ${liveSync ? "bg-[#0e8d3b] animate-pulse" : "bg-[#9ca3af]"}`} />
-                <span>{liveSync ? "Live Sync (10s)" : "Live Sync Paused"}</span>
+                <span>{liveSync ? "Live Sync (30s)" : "Live Sync Paused"}</span>
               </button>
             </div>
 

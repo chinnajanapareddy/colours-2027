@@ -50,6 +50,7 @@ export function createApp() {
     rateLimit({
       windowMs: 60_000,
       limit: env.RATE_LIMIT_PER_MINUTE,
+      skip: (req) => req.path.startsWith("/api/admin/"),
       standardHeaders: "draft-7",
       legacyHeaders: false,
       message: { error: "Too many requests. Please try again shortly." },
