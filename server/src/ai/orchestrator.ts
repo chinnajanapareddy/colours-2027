@@ -5,6 +5,7 @@ import type { AIMessage } from "./types.js";
 import { loadFestivalContext, retrieveRelevantContext, type FestivalContextData } from "./agents/context.js";
 import { AGENT_TASK_PROFILES, buildAgentSystemPrompt, type AgentId } from "./agents/prompts.js";
 import { getCentralEvents } from "../events/centralEvents.js";
+import { HttpError } from "../middleware/error.js";
 import {
   getActionsForCards,
   routeFestivalTools,
@@ -543,7 +544,7 @@ export class AIOrchestrator {
         offerId: offer?.id,
       });
     }
-    if (items.length === 0) throw new Error("Day Plan Agent returned no valid itinerary items.");
+    if (items.length === 0) throw new HttpError(422, "Could not find confirmed stalls matching your filters for this day plan.");
     return {
       items,
       summary: `A ${items.length}-stop plan using confirmed festival records. Unconfirmed event times and travel durations are not included.`,
@@ -552,6 +553,15 @@ export class AIOrchestrator {
 
   async runDayPlan(req: DayPlanRequest): Promise<DayPlanReply> {
     const fullCtx = await this.loadContextWithPublishedEvents();
+    const hasConfirmedStalls = fullCtx.stalls.some(
+      (s) => s.allocationStatus === "confirmed" && (!s.status || s.status === "active"),
+    );
+    if (!hasConfirmedStalls) {
+      return {
+        items: [],
+        summary: "No confirmed stalls or menu items are published yet. Once vendors are confirmed, AI Day Plan will build your custom schedule.",
+      };
+    }
     const ctx = retrieveRelevantContext(
       fullCtx,
       "dayplan",

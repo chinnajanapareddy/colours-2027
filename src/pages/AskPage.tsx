@@ -13,6 +13,15 @@ interface ChatTurn {
   reply?: AgentReply;
 }
 
+function formatMessageText(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4
+      ? <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong>
+      : part,
+  );
+}
+
 export default function AskPage() {
   const { showToast } = useApp();
   const [input, setInput] = useState("");
@@ -119,7 +128,7 @@ export default function AskPage() {
                   turn.role === "user" ? "bg-ink text-white" : "border border-line bg-mist/60 text-ink",
                 )}
               >
-                {turn.content || (busy ? "Thinking…" : "")}
+                {turn.content ? formatMessageText(turn.content) : (busy ? "Thinking…" : "")}
               </div>
 
               {turn.reply?.cards && turn.reply.cards.length > 0 && (

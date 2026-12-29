@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { ContestPopup } from "@/components/ContestPopup";
+import { DiariesPopup } from "@/components/DiariesPopup";
 import { Footer } from "@/components/Footer";
 import { Games } from "@/components/games/Games";
 import { Intro } from "@/components/Intro";
@@ -11,6 +12,7 @@ import { AppProvider } from "@/lib/appContext";
 import { FestivalProvider } from "@/lib/festival";
 import { Link, matchPath, useLocation } from "@/lib/router";
 import AskPage from "@/pages/AskPage";
+import DiariesPage from "@/pages/DiariesPage";
 import { LoginPage, ProfilePage } from "@/pages/AuthPages";
 import { EventDetailsPage, EventsPage } from "@/pages/EventsPage";
 import { FoodDetailsPage, FoodPage, StallDetailsPage } from "@/pages/FoodPage";
@@ -50,6 +52,8 @@ function Routes() {
       return <Games />;
     case "/stories":
       return <Stories />;
+    case "/diaries":
+      return <DiariesPage />;
     case "/login":
     case "/passes":
       return <LoginPage />;
@@ -75,6 +79,8 @@ export default function App() {
     trackAnalyticsEvent("page_view", path);
     if (path === "/stories") {
       trackAnalyticsEvent("story_visit", path);
+    } else if (path === "/diaries") {
+      trackAnalyticsEvent("diary_feed_visit", path);
     }
   }, [path]);
 
@@ -84,6 +90,7 @@ export default function App() {
         <div className="flex min-h-screen flex-col bg-white text-ink">
           <Intro />
           <ContestPopup />
+          <DiariesPopup />
           <Nav />
           <main className="flex-1 pb-20 lg:pb-0">
             <Routes />

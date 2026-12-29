@@ -11,7 +11,12 @@ export type AnalyticsEventType =
   | "story_visit"
   | "registration_click"
   | "registration_success"
-  | "story_submission";
+  | "story_submission"
+  | "diary_feed_visit"
+  | "diary_popup_impression"
+  | "diary_popup_click"
+  | "diary_registration"
+  | "diary_submission";
 
 export function getVisitorId(): string {
   try {

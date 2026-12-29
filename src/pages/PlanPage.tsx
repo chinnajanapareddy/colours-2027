@@ -22,6 +22,7 @@ export default function PlanPage() {
   const [groupSize, setGroupSize] = useState(1);
   const [diet, setDiet] = useState<"any" | "veg" | "nonveg">("any");
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
 
   const loadSaved = async () => {
     if (!user) {
@@ -83,6 +84,7 @@ export default function PlanPage() {
 
   const handleGenerateAiPlan = async () => {
     setAiBusy(true);
+    setAiNotice(null);
     try {
       const reply = await generateDayPlan({
         date,
@@ -94,6 +96,12 @@ export default function PlanPage() {
         foodPreferences: [],
         activityPreferences: [],
       });
+      if (!reply.items.length) {
+        const msg = reply.summary || "No confirmed stalls or menu items are available yet for an AI Day Plan.";
+        setAiNotice(msg);
+        showToast(msg);
+        return;
+      }
       showToast(`AI Day Plan generated (${reply.items.length} stops)`);
       if (user) {
         await createItinerary({
@@ -109,7 +117,9 @@ export default function PlanPage() {
         await loadSaved();
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "AI Day Plan failed");
+      const msg = err instanceof Error ? err.message : "AI Day Plan failed";
+      setAiNotice(msg);
+      showToast(msg);
     } finally {
       setAiBusy(false);
     }
@@ -253,6 +263,11 @@ export default function PlanPage() {
               >
                 <SparkleIcon size={16} weight="bold" /> {aiBusy ? "Generating AI Plan…" : "Generate AI Day Plan"}
               </button>
+              {aiNotice && (
+                <p className="rounded-[3px] border border-line bg-mist px-3 py-2 text-xs text-ink" role="status">
+                  {aiNotice}
+                </p>
+              )}
             </div>
           </form>
 

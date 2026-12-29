@@ -24,6 +24,7 @@ const NAV_LINKS = [
   { to: "/offers", label: "Offers" },
   { to: "/games", label: "Games" },
   { to: "/stories", label: "Stories" },
+  { to: "/diaries", label: "Diaries" },
   { to: "/map", label: "Map" },
   { to: "/ask", label: "Ask" },
 ];
@@ -179,6 +180,7 @@ export function Nav() {
                 { to: "/offers", label: "Food Offers" },
                 { to: "/games", label: "Mini-Games" },
                 { to: "/stories", label: "Stories" },
+                { to: "/diaries", label: "Daily Diaries" },
                 { to: "/map", label: "Festival Map" },
                 { to: "/ask", label: "Ask COLOURS AI" },
                 { to: "/my-plan", label: draftItems.length ? `My Plan (${draftItems.length})` : "My Plan" },
@@ -218,7 +220,7 @@ export function Dock() {
     { to: "/map", label: "Map", icon: <MapTrifoldIcon size={18} weight="bold" /> },
   ];
 
-  const isMoreActive = ["/offers", "/games", "/my-plan", "/ask", "/login", "/profile"].some(
+  const isMoreActive = ["/diaries", "/offers", "/games", "/my-plan", "/ask", "/login", "/profile"].some(
     (p) => path === p || path.startsWith(`${p}/`),
   );
 
