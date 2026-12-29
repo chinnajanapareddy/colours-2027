@@ -274,13 +274,20 @@ adminGrowthRouter.post("/api/admin/growth/campaigns", async (req, res, next) => 
 
     const code = body.code || `${body.channel.slice(0, 2).toUpperCase()}-${randomInt(1000, 9999)}`;
     const targetPath = body.targetPath.startsWith("/") ? body.targetPath : "/";
-    const { rows } = await query(
-      `INSERT INTO growth_campaigns (name, channel, code, target_path)
-       VALUES ($1, $2, $3, $4)
-       RETURNING *`,
-      [body.name, body.channel, code, targetPath],
-    );
-    res.status(201).json({ campaign: rows[0] });
+    try {
+      const { rows } = await query(
+        `INSERT INTO growth_campaigns (name, channel, code, target_path)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [body.name, body.channel, code, targetPath],
+      );
+      res.status(201).json({ campaign: rows[0] });
+    } catch (err: unknown) {
+      if ((err as { code?: string })?.code === "23505") {
+        throw new HttpError(409, "Campaign code already exists. Choose a different code.");
+      }
+      throw err;
+    }
   } catch (error) {
     next(error);
   }
@@ -373,13 +380,20 @@ adminGrowthRouter.post("/api/admin/growth/ambassadors", async (req, res, next) =
       referralCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{4,24}$/).optional(),
     }).parse(req.body);
     const code = body.referralCode || `AMB-${randomInt(10000, 99999)}`;
-    const { rows } = await query(
-      `INSERT INTO growth_ambassadors (full_name, department, year_label, mobile, referral_code)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
-      [body.fullName, body.department, body.yearLabel, body.mobile, code],
-    );
-    res.status(201).json({ ambassador: rows[0] });
+    try {
+      const { rows } = await query(
+        `INSERT INTO growth_ambassadors (full_name, department, year_label, mobile, referral_code)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING *`,
+        [body.fullName, body.department, body.yearLabel, body.mobile, code],
+      );
+      res.status(201).json({ ambassador: rows[0] });
+    } catch (err: unknown) {
+      if ((err as { code?: string })?.code === "23505") {
+        throw new HttpError(409, "Ambassador referral code already exists. Choose a different code.");
+      }
+      throw err;
+    }
   } catch (error) {
     next(error);
   }

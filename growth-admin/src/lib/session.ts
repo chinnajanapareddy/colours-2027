@@ -43,10 +43,18 @@ export function clearSession(reason?: string): void {
   if (reason) window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: reason }));
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function send(path: string, init: RequestInit): Promise<unknown> {
   const res = await fetch(path, init);
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((body as { error?: string }).error || `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, (body as { error?: string }).error || `Request failed (${res.status})`);
   return body;
 }
 

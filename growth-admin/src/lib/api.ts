@@ -1,4 +1,4 @@
-import { clearSession, getAccessToken, refreshAccessToken, send, type AdminProfile } from "./session";
+import { ApiError, clearSession, getAccessToken, refreshAccessToken, send, type AdminProfile } from "./session";
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   let token = getAccessToken();
@@ -12,7 +12,7 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
   try {
     return (await call(token)) as T;
   } catch (err) {
-    if (!(err instanceof Error) || !err.message.includes("401")) throw err;
+    if (!(err instanceof ApiError) || err.status !== 401) throw err;
     token = await refreshAccessToken();
     if (!token) throw err;
     try {

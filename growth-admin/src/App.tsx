@@ -441,6 +441,13 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
                         <div className="inline-flex gap-2">
                           <button
                             type="button"
+                            onClick={() => void growthApi.updateCampaign(c.id, { status: c.status === "active" ? "paused" : "active" }).then(loadAll)}
+                            className="inline-flex h-8 items-center rounded-lg border border-[#dcdfe5] px-2.5 text-xs font-bold capitalize"
+                          >
+                            {c.status}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               void navigator.clipboard.writeText(`${window.location.origin}/api/growth/r/${c.code}`);
                               notify("Tracking link copied!");
@@ -515,6 +522,7 @@ function DashboardShell({ profile, onSignOut }: { profile: AdminProfile; onSignO
                       <td className="p-3.5">{a.clicksCount}</td>
                       <td className="p-3.5">
                         <input
+                          key={`${a.id}-${a.verifiedRegistrations}`}
                           type="number"
                           min={0}
                           className="h-8 w-20 rounded-lg border border-[#dcdfe5] px-2 text-xs font-bold"
