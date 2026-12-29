@@ -13,7 +13,6 @@ import { useEffect, useState } from "react";
 import adityaLogo from "@/assets/aditya-logo.png";
 import { useApp } from "@/lib/appContext";
 import { Link, useLocation } from "@/lib/router";
-import { fetchPublicContest, type ContestPhase } from "@/lib/stories";
 import { cn } from "@/utils/cn";
 import { Wordmark } from "./Glyph";
 
@@ -23,8 +22,7 @@ const NAV_LINKS = [
   { to: "/food", label: "Food" },
   { to: "/offers", label: "Offers" },
   { to: "/games", label: "Games" },
-  { to: "/stories", label: "Stories" },
-  { to: "/diaries", label: "Diaries" },
+  { to: "/diaries", label: "Daily Diaries" },
   { to: "/map", label: "Map" },
   { to: "/ask", label: "Ask" },
 ];
@@ -33,13 +31,6 @@ export function Nav() {
   const { path } = useLocation();
   const { user, draftItems } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [contestPhase, setContestPhase] = useState<ContestPhase>("upcoming");
-
-  useEffect(() => {
-    fetchPublicContest()
-      .then((d) => setContestPhase(d.phase))
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -87,18 +78,6 @@ export function Nav() {
                       )}
                     >
                       <span>{item.label}</span>
-                      {item.to === "/stories" && (contestPhase === "live" || contestPhase === "upcoming") && (
-                        <span
-                          className={cn(
-                            "rounded-full px-1.5 py-0.5 text-[9px] font-black tracking-wider uppercase",
-                            contestPhase === "live"
-                              ? "bg-[#FF3B81] text-white animate-pulse"
-                              : "bg-[#D4FF3E] text-[#120d16]",
-                          )}
-                        >
-                          {contestPhase === "live" ? "Live" : "Contest"}
-                        </span>
-                      )}
                     </Link>
                   </li>
                 );
@@ -179,7 +158,6 @@ export function Nav() {
                 { to: "/food", label: "Food & Stalls" },
                 { to: "/offers", label: "Food Offers" },
                 { to: "/games", label: "Mini-Games" },
-                { to: "/stories", label: "Stories" },
                 { to: "/diaries", label: "Daily Diaries" },
                 { to: "/map", label: "Festival Map" },
                 { to: "/ask", label: "Ask COLOURS AI" },
@@ -216,11 +194,11 @@ export function Dock() {
     { to: "/", label: "Home", icon: <HouseIcon size={18} weight="bold" /> },
     { to: "/events", label: "Events", icon: <CalendarBlankIcon size={18} weight="bold" /> },
     { to: "/food", label: "Food", icon: <ForkKnifeIcon size={18} weight="bold" /> },
-    { to: "/stories", label: "Stories", icon: <CameraIcon size={18} weight="bold" /> },
+    { to: "/diaries", label: "Diaries", icon: <CameraIcon size={18} weight="bold" /> },
     { to: "/map", label: "Map", icon: <MapTrifoldIcon size={18} weight="bold" /> },
   ];
 
-  const isMoreActive = ["/diaries", "/offers", "/games", "/my-plan", "/ask", "/login", "/profile"].some(
+  const isMoreActive = ["/offers", "/games", "/stories", "/my-plan", "/ask", "/login", "/profile"].some(
     (p) => path === p || path.startsWith(`${p}/`),
   );
 

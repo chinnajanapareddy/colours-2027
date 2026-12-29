@@ -12,7 +12,7 @@ const LINKS = [
   { to: "/food", label: "Food & Stalls" },
   { to: "/offers", label: "Food Offers" },
   { to: "/games", label: "Mini-Games" },
-  { to: "/stories", label: "Stories" },
+  { to: "/diaries", label: "Daily Diaries" },
   { to: "/map", label: "Map" },
   { to: "/my-plan", label: "My Plan" },
   { to: "/ask", label: "Ask COLOURS AI" },
