@@ -10,8 +10,9 @@ import { HttpError } from "../middleware/error.js";
 export const adminAuthRouter = Router();
 
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
+  windowMs: 5 * 60 * 1000,
+  limit: 25,
+  skipSuccessfulRequests: true,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: { error: "Unable to continue sign-in. Please try again later." },

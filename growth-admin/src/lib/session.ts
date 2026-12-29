@@ -11,7 +11,7 @@ interface StoredTokens {
   refreshToken: string;
 }
 
-const KEY = "colours27.admin.session";
+const KEY = "colours27.growth.session";
 export const SESSION_ENDED_EVENT = "colours-admin-session-ended";
 
 function read(): StoredTokens | null {
@@ -65,12 +65,12 @@ export async function refreshAccessToken(): Promise<string | null> {
   if (!refreshToken) return null;
   refreshing = (async () => {
     try {
-      const res = (await send("/api/auth/refresh", {
+      const res = (await send("/api/admin/auth/refresh", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken }),
       })) as { session?: { access_token: string; refresh_token: string }; profile?: AdminProfile };
-      if (!res.session || res.profile?.role !== "admin" || res.profile.status !== "active") {
+      if (!res.session || res.profile?.role !== "admin") {
         clearSession("Your admin session has ended.");
         return null;
       }
@@ -91,37 +91,41 @@ export type LoginResult =
   | { step: "code" }
   | { step: "setup"; secret: string; otpauthUri: string };
 
-export async function login(email: string, password: string, totpCode?: string): Promise<LoginResult> {
-  const res = (await send("/api/auth/login", {
+export async function login(email: string, password: string, code?: string): Promise<LoginResult> {
+  const res = await fetch("/api/admin/auth/login", {
     method: "POST",
+    cache: "no-store",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, ...(totpCode ? { totpCode } : {}) }),
-  })) as {
-    requiresTotp?: boolean;
-    requiresTotpSetup?: boolean;
-    secret?: string;
-    otpauthUri?: string;
+    body: JSON.stringify({ email, password, ...(code ? { code } : {}) }),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    totpSetupRequired?: boolean;
+    setup?: { secret: string; otpauthUri: string };
     session?: { access_token: string; refresh_token: string };
     profile?: AdminProfile;
+    error?: string;
   };
-  if (res.requiresTotpSetup && res.secret && res.otpauthUri) return { step: "setup", secret: res.secret, otpauthUri: res.otpauthUri };
-  if (res.requiresTotp) return { step: "code" };
-  if (!res.session || !res.profile) throw new Error("Sign-in failed.");
-  if (res.profile.role !== "admin") throw new Error("Authorized Administrator accounts only.");
-  if (res.profile.status !== "active") throw new Error("This administrator account is suspended.");
-  write({ accessToken: res.session.access_token, refreshToken: res.session.refresh_token });
-  return { step: "done", profile: res.profile };
+  if (json.totpSetupRequired && json.setup) {
+    return { step: "setup", secret: json.setup.secret, otpauthUri: json.setup.otpauthUri };
+  }
+  if (res.ok && json.session && json.profile) {
+    write({ accessToken: json.session.access_token, refreshToken: json.session.refresh_token });
+    return { step: "done", profile: json.profile };
+  }
+  if (!code && res.status === 401 && /authenticator/i.test(json.error ?? "")) {
+    return { step: "code" };
+  }
+  throw new ApiError(res.status, json.error ?? `Unable to sign in (${res.status}).`);
 }
 
 export async function setupTotp(email: string, password: string, secret: string, code: string): Promise<AdminProfile> {
-  await send("/api/auth/totp/setup", {
+  const res = (await send("/api/admin/auth/setup-totp", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password, secret, code }),
-  });
-  const result = await login(email, password, code);
-  if (result.step !== "done") throw new Error("Could not finish authenticator setup.");
-  return result.profile;
+  })) as { session: { access_token: string; refresh_token: string }; profile: AdminProfile };
+  write({ accessToken: res.session.access_token, refreshToken: res.session.refresh_token });
+  return res.profile;
 }
 
 export async function signOut(): Promise<void> {
