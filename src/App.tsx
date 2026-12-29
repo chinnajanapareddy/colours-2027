@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { ContestPopup } from "@/components/ContestPopup";
 import { DiariesPopup } from "@/components/DiariesPopup";
 import { Footer } from "@/components/Footer";
 import { Games } from "@/components/games/Games";
@@ -89,7 +88,6 @@ export default function App() {
       <FestivalProvider>
         <div className="flex min-h-screen flex-col bg-white text-ink">
           <Intro />
-          <ContestPopup />
           <DiariesPopup />
           <Nav />
           <main className="flex-1 pb-20 lg:pb-0">
